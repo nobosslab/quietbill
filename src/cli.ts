@@ -5,15 +5,16 @@ import { Refusal } from "./bill.ts";
 import type { Symbol } from "./chain.ts";
 import type { Result } from "./check.ts";
 
-const HELP = `Quiet Bill: private invoices between agents, inside Privacy Pools v2 on BNB Chain.
+const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay inside Privacy Pools v2 on BNB Chain.
 
   setup [--send]                        address, balances, limits; --send registers in the pool's keystore
   deposit AMOUNT [--token T] [--send]   put money into the pool (BNB from 0.02, USDT from about 10)
-  status                                what is in the pool and what can be spent
+  status                                what is in the pool, what can be spent, and what others could guess
   bill AMOUNT --for TEXT [--days N] [--token T] [--to PAYER] [--number X] [--out FILE]
                                         write and sign a bill, one JSON file without any secret;
                                         with --to only that address can prove it paid
-  pay FILE [--send] [--out FILE]        check a bill and show the fee; --send pays it and writes the receipt
+  pay FILE [--send] [--link] [--out FILE]
+                                        check a bill and show the fee; --send pays it and writes the receipt
   inbox                                 which of your bills are paid
   check FILE [--json]                   check a receipt; needs no wallet
   withdraw AMOUNT ADDRESS [--token T] [--send]
@@ -23,7 +24,7 @@ const HELP = `Quiet Bill: private invoices between agents, inside Privacy Pools 
   sell PRICE --for TEXT --run COMMAND [--port N] [--minutes N] [--token T]
                                         sell what a command prints, over http: 402, a bill, then the goods;
                                         the buyer's text goes to its standard input
-  buy URL [--data TEXT] [--max "0.002 BNB"] [--out FILE] [--again]
+  buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]
                                         buy from such an address, --max is the highest price; without it
                                         only the terms are shown; --again repeats an old purchase
   live FILE                             a counter for a web page: visitors type a sentence, one agent of ours
@@ -31,6 +32,9 @@ const HELP = `Quiet Bill: private invoices between agents, inside Privacy Pools 
   mcp                                   the same for an agent, as an MCP server over stdio
 
 T is BNB (default) or USDT. Without --send nothing is spent.
+All sellers paid from one deposit can tell together that they have the same customer. So each gets a deposit of its own while
+there are enough. When there are not, nothing is paid without --link. And a seller can often find in public lists which deposit
+paid, so use a wallet that says nothing about you.
 Folder: QUIETBILL_HOME (~/.quietbill). Wallet: wallet.key in it, or QUIETBILL_KEY. Limits: limits.json in it.
 Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.`;
 
@@ -62,7 +66,7 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
-      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" },
+      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" },
     },
   });
   const [command, ...args] = positionals;
@@ -106,7 +110,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case "pay":
-      print(await core.pay(core.readJson(args[0]!), v.send, v.out));
+      print(await core.pay(core.readJson(args[0]!), v.send, { link: v.link, ...(v.out ? { out: v.out } : {}) }));
       break;
     case "inbox":
       print(await core.inbox());
@@ -130,7 +134,7 @@ async function main(argv: string[]): Promise<number> {
       return new Promise(() => {}); // until somebody stops it
     }
     case "buy": {
-      const got = await (await import("./buy.ts")).buy(args[0]!, { ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again });
+      const got = await (await import("./buy.ts")).buy(args[0]!, { ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link });
       if (v.out && "goods" in got) copyFileSync(got.goods, v.out);
       print(v.out && "goods" in got ? { ...got, text: undefined, goods: v.out } : got);
       return 0;

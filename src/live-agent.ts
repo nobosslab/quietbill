@@ -13,7 +13,8 @@ export type Said =
   | { say: "bill"; number: string; price: string }
   | { say: "receipt"; receipt: Receipt; fee: string }
   | { say: "goods"; text: string }
-  /** `paid`: no: nothing has left. maybe: a payment was started and is not on the chain. yes: paid, but no goods yet. */
+  /** `paid`: no: nothing has left. maybe: a payment was started and is not on the chain. yes: paid, but no goods yet.
+   *  `expired`: the bill has run out, and the chain has said that no payment is there. */
   | { say: "failed"; paid: "no" | "maybe" | "yes"; expired: boolean; why: string };
 
 process.on("disconnect", () => process.exit()); // the counter is gone, the next one starts its own agents
@@ -48,7 +49,8 @@ if (role.role === "seller") {
     tell({ say: "goods", text: ("text" in got && got.text) || "" });
   } catch (e) {
     const order = begun(url, data);
-    const paid = !order?.paying ? "no" : (await core.arrived(order.bill).catch(() => false)) ? "yes" : "maybe";
-    tell({ say: "failed", paid, expired: order !== undefined && order.bill.expiresAt < Date.now() / 1000, why: (e as Error).message });
+    const there = order?.paying ? await core.arrived(order.bill).catch(() => undefined) : false; // undefined: the chain did not answer
+    const paid = !order?.paying ? "no" : there ? "yes" : "maybe";
+    tell({ say: "failed", paid, expired: there === false && order !== undefined && order.bill.expiresAt < Date.now() / 1000, why: (e as Error).message });
   }
 }

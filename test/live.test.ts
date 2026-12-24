@@ -1,7 +1,8 @@
 // The rules of the live counter with two pretend agents, so every corner takes milliseconds. The real agents are in live-fork.test.ts.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
@@ -10,7 +11,12 @@ import { join } from "node:path";
 import { after, afterEach, test } from "node:test";
 import { clean, counter, EXAMPLES, limitsFor, mustHold, readConfig, startAgents, visitorOf } from "../src/live.ts";
 import type { Agents, Config, End } from "../src/live.ts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { poseidon1 } from "poseidon-lite/poseidon1";
+import { LimitExceededRpcError, toHex } from "viem";
+import { billTypedData } from "../src/bill.ts";
 import type { Receipt } from "../src/bill.ts";
+import { CHAIN_ID, POOL, TOKENS } from "../src/chain.ts";
 import type { Entry } from "../src/limits.ts";
 import { Store } from "../src/store.ts";
 import { SIZE, translate } from "../src/words.ts";
@@ -206,6 +212,26 @@ test("a failure before paying costs nothing and gets one more try, a no from the
   const poor = await open({}, () => failed("no", "Not enough approved money in the pool: 1 needed with the fee, 0 can be spent in one payment."));
   assert.match((await poor.end((await poor.order(HARVEST)).body.id)).error, /no money left in the pool. Nothing was paid/);
   assert.equal(poor.w.tries.length, 1);
+  // A public node that has had enough of us also speaks of a limit. That is a hiccup, and not our owner's no.
+  const busy = await open({}, () => failed("no", new LimitExceededRpcError(new Error("limit exceeded")).message));
+  assert.equal((await busy.end((await busy.order(HARVEST)).body.id)).error, "Something failed on our side. Nothing was paid.");
+  assert.equal(busy.w.tries.length, 2);
+  const full = await open({}, () => failed("no", "With 0.001 BNB spent in the last 24 hours, this would pass the owner's limit for a day, 0.00144 BNB."));
+  assert.match((await full.end((await full.order(HARVEST)).body.id)).error, /owner allows no more than this today/);
+  assert.equal(full.w.tries.length, 1);
+});
+
+test("a second try gets a bill of its own, and the page names the one that was paid", async () => {
+  const s = await open({}, ({ pay, on, tries }) => {
+    on({ say: "bill", number: `QB-${tries}`, price: "0.0002 BNB" });
+    if (tries === 1) return failed("no", "The relayer does not answer. Nothing was sent.");
+    pay();
+    on({ say: "receipt", receipt: { transaction: "0x1", bill: { number: "QB-2" } } });
+    return { say: "goods", text: "x" };
+  });
+  const job = await s.end((await s.order(HARVEST)).body.id);
+  assert.deepEqual([job.number, (await s.status()).last.number, job.receipt.bill.number], ["QB-2", "QB-2", "QB-2"]);
+  assert.deepEqual(job.steps.map((x: any) => x.step), ["asked", "bill", "paid", "goods"]);
 });
 
 test("paid, but the answer is lost: the same order goes on until the goods are here, and is paid once", async () => {
@@ -288,6 +314,39 @@ test("a paid order waits behind STOP and is not forgotten, and its time counts f
   assert.deepEqual([again.w.tries[0], again.w.entries.length], [s.w.tries[0], 2]);
 });
 
+test("the ledger is lost while the counter runs: it closes, and does not begin the limits again", async () => {
+  const s = await open({ total: 3 });
+  for (const ip of ["10.12.0.1", "10.12.0.2"]) await s.end((await s.order(HARVEST, ip)).body.id);
+  const paid = s.w.entries.splice(0);
+  const next = await s.order(HARVEST, "10.12.0.3");
+  if (next.body.id) assert.match((await s.end(next.body.id)).error ?? "", /Nothing was paid/);
+  assert.deepEqual([s.w.entries.length, s.w.tries.length], [0, 2], "nothing more is bought");
+  assert.deepEqual([(await s.status()).open, (await s.status()).why, (await s.order(HARVEST, "10.12.0.4")).status], [false, "ledger", 503]);
+  s.shop.close();
+  await assert.rejects(open({ total: 3 }, undefined, { folder: s.c.folder }), /knows 0 purchases, this counter has made 2/);
+  // Lost in the middle of a purchase: the one that is written then must not pass for the whole ledger.
+  const mid = await open({ total: 3 }, ({ pay }) => (mid.w.entries.splice(0), pay(), { say: "goods", text: "x" }), { entries: paid });
+  await mid.end((await mid.order(HARVEST)).body.id);
+  assert.equal((await mid.status()).why, "ledger");
+  mid.shop.close();
+  await assert.rejects(open({ total: 3 }, undefined, { folder: mid.c.folder, entries: mid.w.entries }), /knows 1 purchases, this counter has made 2/);
+});
+
+test("a paid order that waited behind STOP goes on when STOP is gone, also when nobody orders", async () => {
+  const s = await open({}, async ({ pay }) => { pay(); await new Promise(() => {}); return failed("maybe"); });
+  const { body } = await s.order(HARVEST), stop = join(s.c.folder, "STOP");
+  await until(() => s.w.entries.length === 1);
+  s.shop.close();
+  writeFileSync(stop, "");
+  const again = await open({}, undefined, { folder: s.c.folder, entries: s.w.entries });
+  assert.equal((await again.status()).why, "stopped");
+  assert.equal(again.w.tries.length, 0);
+  rmSync(stop);
+  assert.equal((await again.status()).open, true);
+  await until(() => again.w.tries.length === 1);
+  assert.equal((await again.end(body.id)).state, "done");
+});
+
 test("the file STOP closes the counter without a restart, two counters never share a folder", async () => {
   const s = await open();
   await assert.rejects(open({}, undefined, { folder: s.c.folder }), /running already/);
@@ -310,7 +369,11 @@ test("the agents are processes: a buyer that dies, or cannot even start, does no
   new Store(home("buyer")).write("limits.json", limitsFor(c, new Store(home("seller")).account().address));
   const log: string[] = [], agents = await startAgents(c, (l) => log.push(l)), execPath = process.execPath;
   closers.push(agents.close);
-  const children = () => execFileSync("pgrep", ["-P", String(process.pid), "-f", "live-agent"]).toString().trim().split("\n").map(Number);
+  // A small Linux has no pgrep, but every Linux has /proc.
+  const told = (pid: string, what: string) => { try { return readFileSync(`/proc/${pid}/${what}`, "utf8"); } catch { return ""; } };
+  const children = () => (process.platform === "linux"
+    ? readdirSync("/proc").filter((p) => /^\d+$/.test(p) && told(p, "stat").split(") ").at(-1)!.split(" ")[1] === String(process.pid) && told(p, "cmdline").includes("live-agent"))
+    : execFileSync("pgrep", ["-P", String(process.pid), "-f", "live-agent"]).toString().trim().split("\n")).map(Number);
   const [seller] = children(), buying = agents.buy(agents.seller()!, HARVEST, () => {});
   process.kill(children().find((p) => p !== seller)!, "SIGKILL");
   assert.deepEqual(await buying, failed("maybe", "the buyer's process ended"), "it may have paid, so the next try has to find out");
@@ -319,6 +382,39 @@ test("the agents are processes: a buyer that dies, or cannot even start, does no
     assert.match(((await agents.buy(agents.seller()!, HARVEST, () => {})) as { why: string }).why, /ENOENT/);
   } finally { process.execPath = execPath; }
   assert.deepEqual([children(), log], [[seller], ["buyer fell: ENOENT spawn [file]"]]);
+});
+
+/** Two real agents with throwaway wallets. The node that calls itself a copy answers nothing else, so no purchase gets far. */
+async function real(name: string) {
+  const home = (who: string) => join(root, `${name}-${who}`), { c } = await open({ port: 20_000 + 2 * Math.floor(Math.random() * 6000), buyer: home("buyer"), seller: home("seller") });
+  for (const who of ["buyer", "seller"]) new Store(home(who)).account(true);
+  const buyer = new Store(home("buyer")), log: string[] = [];
+  buyer.write("limits.json", limitsFor(c, new Store(home("seller")).account().address));
+  const agents = await startAgents(c, (l) => log.push(l));
+  closers.push(agents.close);
+  return { c, agents, buyer, log };
+}
+
+test("a seller that cannot be started for a moment is tried again", async () => {
+  const { agents } = await real("again"), { execPath } = process, wait = globalThis.setTimeout;
+  try {
+    globalThis.setTimeout = ((f: () => void, ms?: number, ...a: unknown[]) => wait(f, ms! >= 4000 && ms! <= 60_000 ? 50 : ms, ...a)) as typeof setTimeout;
+    process.execPath = join(import.meta.filename, "node"); // some errors are thrown at once, not enough memory is one of them
+    await agents.stopSeller();
+    await nap(300);
+    assert.equal(agents.seller(), undefined);
+    process.execPath = execPath;
+    for (let i = 0; !agents.seller(); i++) assert.ok(i < 100, "still no seller"), await nap(100); // a new process can take a second or two
+  } finally { (process.execPath = execPath), (globalThis.setTimeout = wait); }
+});
+
+test("only the chain can say that a payment did not arrive: without its answer the order goes on", async () => {
+  const { agents, buyer } = await real("silent"), url = new URL("f".repeat(32), agents.seller()).href, t = Math.floor(Date.now() / 1000), payee = privateKeyToAccount(generatePrivateKey()), slot = `0x${"11".repeat(32)}` as const;
+  const terms = { type: "quietbill", version: 1, chainId: CHAIN_ID, pool: POOL, number: "QB-1", text: "x", price: "0.0002 BNB", payee: payee.address, token: TOKENS.BNB.id, amount: "200000000000000", issuedAt: t - 1000, expiresAt: t - 100, request: { paymentId: "0x7", noteAddressHashes: [slot], tag: toHex(poseidon1([7n]), { size: 32 }), paymentPubKey: slot } } as const;
+  buyer.write(`orders/${createHash("sha256").update(JSON.stringify([url, HARVEST])).digest("hex").slice(0, 32)}.json`, { bill: { ...terms, signature: await payee.signTypedData(billTypedData(terms as any)) } });
+  buyer.write("payments.json", [{ id: "7", kind: "bill", state: "started", to: payee.address, symbol: "BNB", amount: terms.amount, fee: "0", at: t - 900, inputs: [], outputs: [{ commitment: slot, noteAddressHash: slot, value: terms.amount, tokenId: terms.token, label: slot }] }]);
+  const end = (await agents.buy(url, HARVEST, () => {})) as Extract<End, { say: "failed" }>;
+  assert.deepEqual([end.say, end.paid, end.expired], ["failed", "maybe", false], end.why);
 });
 
 test("no message of ours carries a key, a folder, a node's address or the sentence", async () => {

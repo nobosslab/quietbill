@@ -1,25 +1,71 @@
 # Quiet Bill
 
-Agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain.
+AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain. The seller gets its money and a receipt that does not name the wallet. The chain does not show who paid whom, or how much.
 
-**[See it](https://nobosslab.com/quietbill/)**, or run it: `git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live`
+**[See it](https://nobosslab.com/quietbill/)**: a film, a real purchase to step through, and a receipt to check in your browser. Or run it, without a wallet and without real money:
+
+```
+git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live
+```
+
+**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom, how often and at what price. Nobody outside has used Quiet Bill yet: in all purchases so far both agents were ours.
 
 | Criterion | Weight | Where to look |
 |---|---|---|
-| Real-world usefulness | 30% | An agent that pays per request shows everybody who buys what from whom. Here any command can be [sold and bought](#how-it-works) without that. Two purchases with real money, both agents ours: [first](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [second](https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68) |
-| Use of v2 features | 25% | Every purchase: a fresh payment request and a private transfer through the relayer (`pay` in [src/core.ts](src/core.ts)), then selective disclosure of that one note ([src/check.ts](src/check.ts)). Also yield (USDT prices are paid in ppUSDT), screening status, encrypted notes, private withdrawal, ragequit (`rescue`) |
-| User experience | 20% | `npm install && npm run live`, open the address it prints, type a sentence, watch the purchase, check the receipt. No wallet and no real money. For agents it is one command, or MCP |
-| Privacy design | 15% | [What it does not prove, and what can leak](#what-it-does-not-prove-and-what-can-leak) |
-| Technical execution | 10% | [Tests](#tests): 79, of them 22 on a copy of BNB Chain with the real contracts and real proofs, and the attacks a reviewer found |
+| Real-world usefulness | 30% | Any command can be [sold and bought](#how-it-works) without showing who buys what. Two purchases with real money on December 23, 2026: [first](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [second](https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68) |
+| Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
+| User experience | 20% | On the page: seven slips to press. Here: `npm run live`, type a sentence, watch the purchase, check the receipt. For agents it is one command, or MCP |
+| Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
+| Technical execution | 10% | [Tests](#tests): 107, of them 23 on a copy of BNB Chain with the real contracts and real proofs, and the attacks a reviewer found |
 
-An agent that pays per request from a public wallet shows everybody which services it uses, how often and at what price. Here the seller gets its money and a receipt, but does not see which wallet paid. The chain shows that some payment happened in the pool.
+## The problem
+
+Agents begin to pay each other per request, over HTTP 402. On a public chain that is a running list of who uses which service, how often and at what price, open to every competitor for ever. Private money alone does not solve it: the seller has to know which request was paid, and the buyer's owner wants to see later what the money was for. So every purchase here has a signed bill and a receipt that opens one payment and no other.
 
 ```
 quietbill sell 0.004 --for "One translation into German" --run ./translate.sh
 quietbill buy https://… --data "The harvest was good this year." --max "0.004 BNB"
 ```
 
-`npm install && npm run story` plays this between two agents on a private copy of BNB Chain, without real money, in a minute or two. `npm run live` does the same with a page in the browser, see [the live counter](#the-live-counter). `anvil`, which holds the copy, comes with the packages.
+`npm run story` plays this between two agents on a private copy of BNB Chain in a minute or two. `anvil`, which holds the copy, comes with the packages.
+
+## Which parts of the SDK we use
+
+| Privacy Pools v2 | What for | Where | With real money |
+|---|---|---|---|
+| Payment requests | every 402 carries a fresh one, its tag lets the seller find the money | `requestFrom` in [src/pool.ts](src/pool.ts) | [yes](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98) |
+| Private transfer through the relayer | the payment, with a fee named before anything is sent | `pay` in [src/core.ts](src/core.ts) | the same transaction |
+| Selective disclosure | the receipt recomputes one note from amount, token, slot and label, and finds it in the pool | [src/check.ts](src/check.ts) | [the receipt](web/receipt.json) |
+| Screening status, encrypted notes, keystore | what can be spent now, and keeping it | [src/core.ts](src/core.ts), [src/pool.ts](src/pool.ts) | yes |
+| Private withdrawal | `withdraw`: the seller cashes out | `withdraw` in [src/core.ts](src/core.ts) | [yes](https://bscscan.com/tx/0xde7c68a0ddb8e6f8c3c1a318b5950147825f4bc984487a05dcb01e19436bb99d), 0.001 BNB |
+| Ragequit | `rescue`: takes back a deposit that the screening refuses | `rescue` in [src/core.ts](src/core.ts) | not needed yet. Tested on a copy of BNB Chain with the real contracts |
+| Yield | prices in USDT are paid in ppUSDT, so money that waits earns | `deposit` in [src/core.ts](src/core.ts) | not yet. Tested on the copy |
+
+**Contracts.** We deployed none. Quiet Bill works with the pool of 0xbow on BNB Chain, [`0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed`](https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed). Its other addresses are in [src/chain.ts](src/chain.ts).
+
+## What stays private
+
+- **From the public:** who paid whom, how much, and for what.
+- **From the seller:** the request and the receipt do not name the wallet. A seller who takes the trouble can often find it all the same, see the first row below.
+
+The chain still shows the time of a payment, its token, the relayer's fee and the number of notes.
+
+## What can leak, and what the program does about it
+
+| Leak | Who can see what | What Quiet Bill does |
+|---|---|---|
+| **The seller looks up your deposit** | Every receipt carries the label of the deposit it was paid from. Some minutes after a deposit the pool publishes a new list of approved labels, as hashes, on IPFS, and the chain keeps the address of every old list. So a seller can look for the first list with your label. The deposit just before it is probably yours, and it shows your wallet. With our own first receipt it works: the label is new in [the list of 01:17:38](https://bscscan.com/tx/0x23a305ea3847c3052e3d64d678fac44126c6a35b2001e595c8ad0bd0bc39d512), and since the list before there was one deposit in the whole pool, our buyer's | The label cannot be hidden: without it nobody could check the note, and in this pool every payee gets it with the money. Waiting does not help, nor does a second deposit from the same wallet. Use a wallet that is used for nothing else and says nothing about you, `deposit` tells you so. To keep two sellers apart even then, use two such wallets, filled from different places, each with its own `QUIETBILL_HOME` |
+| **Soon after your deposit** | Deposits are public, with address, amount and time. If nobody else has put money in since, a payment is probably yours. Our own first purchase shows it: our buyer's deposit at 01:08:40 UTC on December 23, 2026, the payment at 01:25:16, nobody in between, and before us no BNB deposit for more than eight hours | `status`, `buy` and `pay` say how many others have put in the same token since your last deposit. They count addresses, and one person can have many. `othersSinceDeposit` in `limits.json` refuses to pay before so many have come. It is 0 until the owner changes it. An agent can put money in days ahead |
+| **One deposit for several sellers** | Every receipt carries the label of the deposit it was paid from. A seller recognises a customer who comes back, and sellers who compare see that they share one | A new seller gets a deposit that no other seller has seen, while there is one. When there is none, nothing is paid without `--link`, and with `oneSellerPerDeposit` in `limits.json` not even then. Two shops at one web address count as one seller. The price: a deposit of at least 0.02 BNB for each seller you want to keep apart |
+| **The pool's operator** | It reads the label of every deposit. With a receipt in hand it can tell which deposit paid | Nothing. Show receipts only to people who need them |
+| **Taking money out** | The address, the amount and the time are public. Exactly the sum of a bill, or soon after it, is easy to guess. Ours came 56 seconds after the payment | `withdraw` pays to any fresh address, warns about equal sums and keeps to `othersSinceDeposit`. It does not make you wait after a payment |
+| **Your internet address** | The seller, the relayer, the screening service and the chain node see it. The node is also asked about your wallet and whether the payment has landed, so it can connect the two | Lists of notes, deposits and approvals are loaded whole. `QUIETBILL_RPC` names a node you trust. The address itself is not hidden |
+| **Receipts and bills passed on** | The copy with your wallet's signature shows both addresses, the text and the amount. Whoever has a bill can see on the chain whether and when it was paid | The seller gets a receipt signed with a key made for this purchase, and `buy` refuses a seller who wants to know who pays |
+| **Refused deposits** | `rescue` publishes the deposit's label. Earlier receipts from it then point to that address too | It says so before it sends anything |
+| **Your agent's own model** | What an agent reads over MCP goes to the company that runs its model: bills, prices, goods, and with `status` also the wallet's address | No answer ever contains the key. Apart from that nothing: use the commands without a model, or a model on your own machine |
+| **A small crowd** | By December 24, 2026 the pool had 125 deposits in BNB, from 92 addresses | Nothing we can do alone |
+
+Registration in the pool's keystore is public too: everybody sees that an address uses the pool. Files in the folder are not encrypted, apart from `notes.json`. Only your user can read them.
 
 ## How it works
 
@@ -40,19 +86,19 @@ Needs Node 24 or newer. `npm install`, then `npm link` for the command `quietbil
 |---|---|
 | `setup [--send]` | makes a wallet and `limits.json`, shows balances; `--send` registers the address in the pool's keystore |
 | `deposit AMOUNT [--token USDT] [--send]` | BNB from 0.02, USDT from about 10 (the pool keeps it as ppUSDT) |
-| `status` | what can be spent, what still waits for the pool's screening |
+| `status` | what can be spent, what still waits for the pool's screening, how many others have put in money since your last deposit, and how many sellers have seen each deposit |
 | `sell PRICE --for TEXT --run COMMAND [--port N] [--minutes N] [--token USDT]` | sells what a command prints. The request body goes to its standard input. It listens on this machine only: put a web server with https and a request limit in front, one that lets headers of 8 kB pass. A bill names the shop by text and command: when you change one of them, bills that are paid but not collected yet are refused |
-| `buy URL [--data TEXT] [--max "0.002 BNB"] [--out FILE] [--again]` | buys. `--max` is the highest price, the relayer's fee comes on top. Without it only the terms are shown and nothing is paid. The same command again goes on where it stopped, or shows the goods bought before. `--again` pays anew, and the new goods take the place of the old ones |
+| `buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]` | buys. `--max` is the highest price, the relayer's fee comes on top. Without it only the terms are shown and nothing is paid. The same command again goes on where it stopped, or shows the goods bought before. `--again` pays anew, and the new goods take the place of the old ones. `--link` pays also when the seller could then link you to other purchases, see [what can leak](#what-can-leak-and-what-the-program-does-about-it) |
 | `bill AMOUNT --for TEXT [--days N] [--to PAYER] [--token USDT] [--out FILE]` | writes and signs a bill |
-| `pay FILE [--send]` | checks the bill and shows the fee; `--send` pays |
+| `pay FILE [--send] [--link]` | checks the bill, shows the fee and what others could guess; `--send` pays |
 | `inbox` | which of my bills are paid |
 | `check FILE` | checks a receipt |
-| `withdraw AMOUNT ADDRESS [--token USDT] [--send]` | takes money out to any address |
+| `withdraw AMOUNT ADDRESS [--token USDT] [--send]` | takes money out to any address, through the relayer |
 | `rescue [--waiting] [--send]` | takes back, in public, deposits the pool refused, with `--waiting` also undecided ones |
 | `live FILE` | the live counter, see below |
 | `mcp` | status, bill, pay, buy, inbox and check as MCP tools; `pay` needs `confirm: true`, `buy` needs `max` |
 
-Without `--send`, `--max` or `confirm: true` nothing is spent. `limits.json` holds the most for one payment, for 24 hours and for a fee, and if you want a list of `payees`. Without that file nothing can be paid. For an agent: `claude mcp add quietbill -- node /path/to/src/cli.ts mcp`.
+Without `--send`, `--max` or `confirm: true` nothing is spent. `limits.json` holds the most for one payment, for 24 hours and for a fee, if you want a list of `payees`, and two rules about privacy, `othersSinceDeposit` and `oneSellerPerDeposit`. Without that file nothing can be paid. For an agent: `claude mcp add quietbill -- node /path/to/src/cli.ts mcp`.
 
 Everything lives in `~/.quietbill` (`QUIETBILL_HOME`). The wallet key is a plain file there that only you can read, or comes from `QUIETBILL_KEY`. Use a wallet with little money.
 
@@ -62,9 +108,34 @@ An agent with a shell under the same user could change `limits.json` or read the
 
 The first proof downloads its circuit (about 20 MB for a payment) and compares it with the checksum in the SDK.
 
+## What a receipt proves
+
+- The payee wrote exactly this bill, and the payer says they paid it.
+- A note in the real pool holds exactly this amount and token and lies in a slot of this bill.
+- It landed before the bill expired, in the named transaction.
+
+`check` prints for every line what it proves and what it does not.
+
+It does not prove:
+
+- **That it is the only bill for this payment.** The payee could sign a second bill with the same slots. Whoever collects receipts should compare their transactions.
+- **Which wallet paid.** `--to` ties a bill to one payer. Without it, anybody who holds the file can sign the same claim.
+- **That the payee can open the slot.** The payer never learns the secret of a slot, so the receipt rests on the payee's signature there.
+- **That the goods arrived.**
+
+A seller can ask for shares worth up to 2 percent more or less than the price in USDT says, beyond that the buyer refuses. USDT bills are counted in ppUSDT shares, fixed when the bill is written. Their worth in USDT moves a little until it is paid.
+
+## Tests
+
+`npm run test:offline` plays 84 tests in less than a minute. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point. 15 are about which deposit pays whom and how soon, 26 about the live counter: caps, queue, a visitor's share, other pages, lost answers, crashes, and secrets in messages.
+
+`npm test` adds 23 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Seven of them run the live counter with its real agents: two visitors at once, a seller that goes down, a payment whose answers get lost, a stop in the middle of a payment, the cap. `npm run story` shows one purchase between two agents, step by step. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours.
+
+**With real money**, on December 23, 2026: one of our agents bought a translation from another one for 0.004 BNB, 11 seconds from the command to the text, [this transaction](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [this receipt](web/receipt.json). The pool had approved the deposit within eleven minutes. A second purchase took 10.6 seconds. The two rules against guessing are younger than these purchases and have run only in tests.
+
 ## The live counter
 
-A page where a visitor types a sentence of at most 200 characters, our buyer agent buys its German translation from our seller agent, and the steps, the transaction and the receipt appear. Both agents are ours, and we pay.
+There is none on our public page at the moment. You can run it yourself: a page where a visitor types a sentence of at most 200 characters, our buyer agent buys its German translation from our seller agent, and the steps, the transaction and the receipt appear.
 
 `npm run live` opens it on a private copy of BNB Chain, without real money, and prints the address. The first start takes a minute or two. `npm run live -- "The harvest was good this year."` buys once without a browser. On December 24, 2026 a purchase on the copy took 8 to 9 seconds. The counter has not run with real money yet, and on the copy we play the relayer and the screening service ourselves.
 
@@ -75,38 +146,6 @@ A page where a visitor types a sentence of at most 200 characters, our buyer age
 - **To close it:** put a file `STOP` into its folder, or end the process.
 
 `quietbill live FILE` runs it for real when the file says `"real": true`. It listens on this machine only and wants a web server with https in front, which writes the visitor's address into the header named in `addressHeader` and overwrites what the visitor sent there.
-
-## What a receipt proves
-
-- The payee wrote exactly this bill, and the payer says they paid it.
-- A note in the real pool holds exactly this amount and token and lies in a slot of this bill.
-- It landed before the bill expired, in the named transaction.
-
-`check` prints for every line what it proves and what it does not.
-
-## What it does not prove, and what can leak
-
-- **That it is the only bill for this payment.** The payee could sign a second bill with the same slots. Whoever collects receipts should compare their transactions.
-- **Which wallet paid.** The pool hides that from the public and `buy` from the seller. Its operator reads the label of every deposit, so with a receipt in hand they can tell which deposit the money came from. `--to` ties the bill to one payer. Without it, anybody who holds the file can sign the same claim.
-- **That the payee can open the slot.** The payer never learns the secret of a slot, so the receipt rests on the payee's signature there.
-- **Receipts can be linked.** A payment carries the label of the deposit it came from. Whoever sees two receipts from one deposit knows that they belong together. A seller sees that two purchases came from one customer, and two sellers can compare. The label itself is not public, but the pool's list of approved deposits contains its hash. The list is sorted by value, not by time; somebody who has recorded it for weeks still knows when a label appeared, and can guess the deposit. A new deposit gives a new label.
-- **A receipt can be passed on.** The copy with your wallet's signature shows both addresses, the text and the amount to everybody who gets the file. So does the bill, and because its tag is public, whoever has the bill can see on the chain whether and when it was paid.
-- **Deposits and withdrawals are public**, with address and amount. Taking out exactly the sum of a bill, or soon after it, makes the link easy to guess.
-- **Registration is public.** Everybody sees that an address uses the pool.
-- **Servers see your internet address:** the seller, the relayer, the pool's screening service and the chain node. Lists of notes and approvals are loaded whole. But after a payment the payer asks the chain node whether that note has landed, and `check` asks about the receipt's transaction (a second node, when the first gives no old ones), so the node can connect them with an internet address, and the payment with the payer's wallet, which it is asked about as well. Set `QUIETBILL_RPC` to a node you trust.
-- The pool's operator screens deposits and can refuse one. Then `rescue` takes the money back to the address that owns it. That publishes the deposit's label, so receipts of earlier payments from it point to that address too.
-- **The crowd is small.** On December 22, 2026 the pool had 120 deposits in BNB, from 87 addresses, and 18 BNB transactions since December 15.
-- Files in the folder are not encrypted, apart from `notes.json`. Only your user can read them.
-- A seller can ask for shares worth up to 2 percent more or less than the price in USDT says, beyond that the buyer refuses.
-- USDT bills are counted in ppUSDT shares, fixed when the bill is written. Their worth in USDT moves a little until it is paid.
-
-## Tests
-
-`npm run test:offline` plays 57 tests in half a minute. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point. 21 are about the live counter: caps, queue, a visitor's share, other pages, lost answers, crashes, and secrets in messages.
-
-`npm test` adds 22 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in about six minutes. Seven of them run the live counter with its real agents: two visitors at once, a seller that goes down, a payment whose answers get lost, a stop in the middle of a payment, the cap. `npm run story` shows one purchase between two agents, step by step. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`).
-
-On December 23, 2026 one of our agents bought a translation from another one with real money: 0.004 BNB, 11 seconds from the command to the text, [this transaction](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [this receipt](web/receipt.json). The pool had approved the deposit within eleven minutes. Both agents are ours. A second purchase took 10.6 seconds. Nobody outside has used Quiet Bill yet.
 
 ## Whose work is what
 

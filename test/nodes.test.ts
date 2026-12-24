@@ -1,0 +1,74 @@
+// The free nodes behind the copy of the chain, played by servers of this machine: slow, refusing, forgetting.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { startNodes } from "./nodes.ts";
+
+const closers: (() => void)[] = [];
+after(() => closers.forEach((c) => c()));
+type Reply = { status?: number; error?: string; result?: unknown; never?: boolean };
+async function node(reply: (method: string) => Reply) {
+  let asked = 0;
+  const server = createServer(async (req, res) => {
+    let raw = "";
+    for await (const d of req) raw += d;
+    asked++;
+    const { id, method } = JSON.parse(raw), { status = 200, error, result, never } = reply(method);
+    if (never) return;
+    res.writeHead(status).end(JSON.stringify({ jsonrpc: "2.0", id, ...(error ? { error: { code: -32000, message: error } } : { result }) }));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  closers.push(() => (server.closeAllConnections(), server.close()));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, asked: () => asked };
+}
+const quick = { next: 100, most: 2000, rest: 60_000, rounds: [20, 20] };
+async function open(urls: string[]) {
+  const said: string[] = [], nodes = await startNodes(urls, quick, (t) => said.push(t));
+  closers.push(nodes.close);
+  const ask = async (method: string, ...params: unknown[]) => (await (await fetch(nodes.url, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }) })).json()) as any;
+  return { ask, said, nodes };
+}
+
+test("a node that never answers, one that refuses and one that has forgotten do not stop a question", async () => {
+  const slow = await node(() => ({ never: true })), refuses = await node(() => ({ status: 403 })), forgot = await node(() => ({ error: "missing trie node" })), empty = await node(() => ({ result: null })), good = await node(() => ({ result: "0x2a" }));
+  const { ask, said } = await open([slow, refuses, forgot, empty, good].map((n) => n.url));
+  const start = Date.now();
+  assert.deepEqual(await ask("eth_getStorageAt", "0x1", "0x0", "0x9"), { jsonrpc: "2.0", id: 7, result: "0x2a" });
+  assert.ok(Date.now() - start < 1000, "nobody waits for the slow one");
+  await ask("eth_getStorageAt", "0x1", "0x1", "0x9");
+  assert.deepEqual([slow, refuses, forgot, empty, good].map((n) => n.asked()), [1, 1, 1, 1, 2], "whoever failed rests");
+  await Promise.all([1, 2, 3].map(() => ask("eth_getStorageAt", "0x1", "0x1", "0x9")));
+  assert.equal(good.asked(), 2, "the same question is asked once");
+  assert.deepEqual(said, []);
+});
+
+test("a node that refuses for a moment is asked again", async () => {
+  let n = 0;
+  const { ask, said } = await open([(await node(() => (n++ < 2 ? { status: 429 } : { result: "0x1" }))).url]);
+  assert.equal((await ask("eth_getCode", "0x1", "0x9")).result, "0x1");
+  assert.deepEqual(said, []);
+});
+
+test("when all refuse, one message says who, and what to do", async () => {
+  const { ask, said } = await open([(await node(() => ({ status: 429 }))).url, (await node(() => ({ error: "state is pruned" }))).url]);
+  for (const slot of ["0x0", "0x1"]) assert.match((await ask("eth_getStorageAt", "0x1", slot, "0x9")).error.message, /No public node/);
+  assert.equal(said.length, 1);
+  for (const part of [/all of them refuse/, /: 429/, /: state is pruned/, /Wait some minutes and run the same command again/, /FORK_RPC=/]) assert.match(said[0]!, part);
+});
+
+test("nothing is a good answer for a transaction, and rare questions stay here", async () => {
+  const one = await node(() => ({ result: null })), { ask } = await open([one.url]);
+  assert.equal((await ask("eth_getTransactionReceipt", "0x1")).result, null);
+  assert.equal((await ask("eth_getAccountInfo", "0x1", "0x9")).error.code, -32601);
+  assert.equal((await ask("eth_sendRawTransaction", "0x02")).error.code, -32601, "a transaction of the copy never leaves this machine");
+  assert.equal(one.asked(), 1);
+});
+
+test("quick nodes come first after a look at all of them", async () => {
+  const slow = await node(() => ({ never: true })), good = await node(() => ({ result: "0x1" })), { ask, nodes } = await open([slow.url, good.url]);
+  await nodes.warm("eth_getTransactionCount", ["0x1", "0x9"]);
+  await ask("eth_getCode", "0x1", "0x9");
+  assert.deepEqual([slow.asked(), good.asked()], [1, 2]);
+  assert.match(nodes.summary(), /1 eth_getCode. Answered by: 1 127.0.0.1:\d+. The slowest took 0.\d s. Refusals: none/);
+});

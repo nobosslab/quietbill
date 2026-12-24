@@ -7,6 +7,7 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writ
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { rootCertificates } from "node:tls";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { EvmPayoutRoutingCodec, MerkleService, PoseidonHashService } from "@0xbow/privacy-pools-v2-sdk";
 import { createPublicClient, createWalletClient, encodeAbiParameters, encodeFunctionData, http as rpcHttp, keccak256, parseAbi, parseEther, toHex } from "viem";
@@ -14,25 +15,31 @@ import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
 import { ASP_REGISTRY, ENTRYPOINT, KEYSTORE, POOL, RELAY, TOKENS, USDT, YIELD_ROUTER } from "../src/chain.ts";
+import { startNodes } from "./nodes.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const ASP = "https://api-v2.0xbow.io";
 /** Sends the approved-list updates on the real chain. On the fork anvil lets us act as it. */
 const POSTMAN: Address = "0xa05b43e1dcdce0c6a40471a602038bc346900758";
-/** They must keep old state: publicnode forgets the forked block within minutes, in the middle of a run. These do, for free, but only
- *  so much per hour. So all runs of a day use one block, anvil keeps what it has loaded, and the next try takes the next node. */
-const FORK_RPCS = process.env.FORK_RPC ? [process.env.FORK_RPC] : ["https://56.rpc.thirdweb.com", "https://bsc-mainnet.public.blastapi.io", "https://api.zan.top/bsc-mainnet"];
 const PINNED = join(ROOT, ".fork", "pinned.json");
-/** The pool as its screening service lists it, from the network once a day. FRESH=1 asks again. */
+/** The pool as its screening service lists it, from the network once a day. So all runs of a day copy the same block, and anvil
+ *  still has most of it. FRESH=1 asks again. */
 async function pinned(): Promise<{ at: number; snapshot: Json; set: Json }> {
+  let kept: { at: number; snapshot: Json; set: Json } | undefined;
   try {
-    const kept = JSON.parse(readFileSync(PINNED, "utf8"));
-    if (!process.env.FRESH && Date.now() - kept.at < 86_400_000) return kept;
+    kept = JSON.parse(readFileSync(PINNED, "utf8"));
+    if (kept && !process.env.FRESH && Date.now() - kept.at < 86_400_000) return kept;
   } catch {}
-  const [snapshot, set] = await Promise.all([
+  const lists = () => Promise.all([
     get(`/56/public/event-snapshot/payload?entrypoint=${ENTRYPOINT}`),
     get(`/association-set/leaves?chainId=56&entrypoint=${ENTRYPOINT}`),
   ]);
+  const got = await lists().catch(() => new Promise((r) => setTimeout(r, 3000)).then(lists)).catch((e: Error) => e);
+  if (got instanceof Error) {
+    if (kept) return kept; // an older block does as well
+    throw new Error(`The pool's public list at ${ASP} does not answer (${got.message}). The copy starts from it, and nobody else has it. Wait some minutes and run the same command again.`);
+  }
+  const [snapshot, set] = got;
   const now = { at: Date.now(), snapshot, set };
   mkdirSync(join(ROOT, ".fork"), { recursive: true });
   writeFileSync(PINNED, JSON.stringify(now));
@@ -92,14 +99,21 @@ export async function startFork() {
   process.once("exit", stop);
   mkdirSync(join(ROOT, ".fork"), { recursive: true });
 
+  const nodes = await startNodes(process.env.FORK_RPC?.split(/[\s,]+/).filter(Boolean));
+  closers.push(nodes.close);
+  // anvil only talks to us, without https. But on a small Linux without certificates it does not even start, so it gets those of Node.
+  const certificates = join(ROOT, ".fork", "ca.pem");
+  writeFileSync(certificates, rootCertificates.join("\n"));
+  if (process.env.SHOW) closers.push(() => console.log(`\n${nodes.summary()}`));
+  await nodes.warm("eth_getTransactionCount", [POOL, toHex(block)]);
   /** One try to start the copy. Now and then anvil gives up on its first block, then another try helps. */
-  const start = async (node: string) => {
+  const start = async () => {
     const port = 20_000 + Math.floor(Math.random() * 20_000);
     const log = openSync(join(ROOT, ".fork", "anvil.log"), "w");
     const anvil: ChildProcess = spawn(
       join(ROOT, "node_modules/@foundry-rs/anvil-darwin-arm64/bin/anvil".replace("darwin-arm64", `${process.platform}-${process.arch === "x64" ? "amd64" : process.arch}`)),
-      ["--fork-url", node, "--fork-block-number", String(block), "--port", String(port), "--retries", "10", "--timeout", "30000", "--silent"],
-      { stdio: ["ignore", log, log] },
+      ["--fork-url", nodes.url, "--fork-chain-id", "56", "--fork-block-number", String(block), "--port", String(port), "--retries", "2", "--timeout", "60000", "--no-rate-limit", "--silent"],
+      { stdio: ["ignore", log, log], env: { ...process.env, SSL_CERT_FILE: certificates } },
     );
     closeSync(log);
     const rpc = `http://127.0.0.1:${port}`;
@@ -120,10 +134,14 @@ export async function startFork() {
     closers.push(() => anvil.kill("SIGTERM"));
     return { rpc, chain, call };
   };
-  let started = await start(FORK_RPCS[0]!);
-  for (let i = 1; i < 4 && "problem" in started; i++) started = await start(FORK_RPCS[i % FORK_RPCS.length]!);
-  if ("problem" in started)
-    throw new Error(`The copy of the chain did not start (${started.problem}, see .fork/anvil.log). The free node may have had enough of us for this hour: wait, or set FORK_RPC to another one that keeps old state.`);
+  let started = await start();
+  for (let i = 1; i < 3 && "problem" in started; i++) started = await start();
+  if ("problem" in started) {
+    stop();
+    // The nodes are to blame only when they were asked and refused. Otherwise anvil says itself what is wrong.
+    const why = nodes.asked.some((a) => a.refused.length) ? nodes.trouble() : readFileSync(join(ROOT, ".fork", "anvil.log"), "utf8").trim().slice(-600);
+    throw new Error(`The copy of the chain did not start (${started.problem}, see .fork/anvil.log).\n${why}`);
+  }
   const { rpc, chain, call } = started;
 
   // ---- ASP ----
@@ -179,7 +197,8 @@ export async function startFork() {
     if (url.pathname === "/56/public/note-events") {
       const since = Number(url.searchParams.get("since") ?? 0);
       const events = snapshot.notes.filter((n: Json) => Number(n.blockNumber) >= since && n.encryptedPayload);
-      return { events, lastSyncedBlock: toHex(block) };
+      // The first block of our own, and it is empty. With the copied one the SDK would ask for that block again, and anvil would pass the question on.
+      return { events, lastSyncedBlock: toHex(block + 1) };
     }
     return undefined;
   });
@@ -252,7 +271,7 @@ export async function startFork() {
 
   await publish();
   return {
-    rpc, chain, call, relayer, stop, homes, block, aspUrl: asp.url,
+    rpc, chain, call, relayer, nodes, stop, homes, block, aspUrl: asp.url,
     env: { QUIETBILL_RPC: rpc, QUIETBILL_ASP: asp.url, QUIETBILL_RELAYER: server.url },
     /** Approves every deposit that was made on the fork. The real ASP reads the label from the deposit, we get it from the payer's own store. */
     async approve(labels: Hex[]) {

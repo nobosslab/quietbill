@@ -20,6 +20,7 @@ after(() => { closers.forEach((c) => c()); rmSync(home, { recursive: true, force
 
 async function serve(handler: RequestListener, path = "/turn") {
   const server = createServer({ maxHeaderSize: 65_536 }, handler);
+  server.keepAliveTimeout = 120_000; // on a slow machine a test pays longer than the usual five seconds
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   closers.push(() => (server.closeAllConnections(), server.close()));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`;
@@ -82,6 +83,15 @@ test("a failed --again does not lose the old purchase", async () => {
   w.fees = [E15 / 20n];
   assert.match((await buy(s.url, { data: "abc", max: "0.002 BNB" }) as any).note, /nothing new was paid/);
   assert.equal(payments(), 1);
+});
+
+test("the receipt goes out on a new connection, the old one may be closed by then", async () => {
+  const bill = await makeBill({ payer: undefined }), asked: string[] = [];
+  const url = await seller(() => (asked.push("bill"), bill), (_, res) => void (asked.push("goods"), res.end("ok")));
+  const sockets = new Set<unknown>(), watch = (await import("node:diagnostics_channel")).channel("undici:client:connected"), on = () => void sockets.add({});
+  watch.subscribe(on);
+  try { assert.equal(((await buy(url, { max: "0.004 BNB" })) as any).text, "ok"); } finally { watch.unsubscribe(on); }
+  assert.deepEqual([asked, sockets.size], [["bill", "goods"], 2]);
 });
 
 test("two shops of the same name in one home do the work once", async () => {

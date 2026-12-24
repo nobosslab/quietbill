@@ -16,6 +16,8 @@ export interface Purchase {
   max?: string;
   /** The same request was bought before: buy it anew, not show the old goods. */
   again?: boolean;
+  /** Pay also when that tells the seller something about other purchases, see `pickFor` in limits.ts. */
+  link?: boolean;
   /** Told how far it is: the bill is accepted and the money is about to leave, then the payment is on the chain and the receipt goes out. */
   on?: (step: Step) => void;
 }
@@ -35,7 +37,7 @@ function amountOf(text: string): { value: bigint; symbol: string } {
   return { value: parseUnits(value, 18), symbol };
 }
 
-/** For the seller the receipt is signed by a key made for this purchase. So it does not learn which wallet bought. */
+/** For the seller the receipt is signed by a key made for this purchase. So the receipt does not name the wallet that bought. */
 async function unnamed(receipt: Receipt): Promise<Receipt> {
   const once = privateKeyToAccount(generatePrivateKey());
   const { signature: _, ...rest } = receipt;
@@ -75,7 +77,7 @@ export function begun(address: string, data?: string): { bill: Bill; paying: boo
   return order ? { bill: order.bill, paying: core.started(order.bill) } : undefined;
 }
 
-export async function buy(address: string, { data, max, again, on }: Purchase = {}) {
+export async function buy(address: string, { data, max, again, link, on }: Purchase = {}) {
   let url: URL;
   try {
     url = new URL(address);
@@ -96,7 +98,7 @@ export async function buy(address: string, { data, max, again, on }: Purchase = 
     fetch(url, {
       method: data === undefined ? "GET" : "POST",
       ...(data === undefined ? {} : { body: data }),
-      headers: { ...(data === undefined ? {} : { "content-type": "text/plain; charset=utf-8" }), ...(payment ? { [PAYMENT]: payment } : {}) },
+      headers: { ...(data === undefined ? {} : { "content-type": "text/plain; charset=utf-8" }), ...(payment ? { [PAYMENT]: payment } : { connection: "close" }) }, // proving takes seconds, and by then a shop has often closed the first connection: the receipt needs a new one
       redirect: "error",
       signal: AbortSignal.timeout(payment ? 330_000 : 30_000),
     }).catch((e: Error) => {
@@ -135,7 +137,10 @@ export async function buy(address: string, { data, max, again, on }: Purchase = 
       // A receipt for a named payer carries the wallet's own signature. And a bill from an earlier purchase would bring its receipt.
       if (bill.payer) throw new Refusal(`${url.host} wants to know who pays. Nothing was paid.`);
       if (core.started(bill)) throw new Refusal(`${url.host} sent a bill that was paid before. Nothing was paid.`);
-      if (!most) return { ...(await core.pay(bill, false)), next: `Nothing was paid. To buy, say the highest price you agree to: --max "${bill.price}"` };
+      if (!most) {
+        const terms = await core.pay(bill, false, { shop: url.origin });
+        return { ...terms, next: `Nothing was paid. To buy, say the highest price you agree to: --max "${bill.price}"${"needsLink" in terms ? " and --link" : ""}` };
+      }
       const price = amountOf(bill.price);
       if (price.symbol !== most.symbol || price.value > most.value) throw new Refusal(`${url.host} asks for ${bill.price}, you agreed to ${max} at most. Nothing was paid.`);
       order = { ...offer, ...(old ? { old } : {}) };
@@ -144,7 +149,7 @@ export async function buy(address: string, { data, max, again, on }: Purchase = 
     const { bill, stamp } = order;
     if (!most && !(await core.arrived(bill))) throw new Refusal(`This order was begun and is not paid yet. To go on, say the price again: --max "${bill.price}"`);
     on?.({ step: "bill", bill });
-    const receipt = await core.settle(bill).catch((e: Error) => {
+    const receipt = await core.settle(bill, { shop: url.origin, ...(link ? { link } : {}) }).catch((e: Error) => {
       if (!core.started(bill)) old ? store.write(file, old) : store.remove(file);
       else if (bill.expiresAt < Date.now() / 1000) throw new Refusal(`${e.message} The bill has expired. If "status" shows that the money is still there, delete ${store.path(file)} to order anew.`);
       throw e;
@@ -159,6 +164,7 @@ export async function buy(address: string, { data, max, again, on }: Purchase = 
     store.writeBytes(goods, bytes);
     const done = { transaction: receipt.transaction, type: answer.headers.get("content-type") ?? "", at: new Date().toISOString() };
     store.write(file, { bill, done });
-    return { paid: true, ...receiptOf(bill), transaction: done.transaction, ...shown(store.path(goods), done.type) };
+    const privacy = core.toldBy(bill);
+    return { paid: true, ...receiptOf(bill), transaction: done.transaction, ...(privacy ? { privacy } : {}), ...shown(store.path(goods), done.type) };
   }, `orders/${id}.lock`, 400_000);
 }

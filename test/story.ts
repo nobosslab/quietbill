@@ -12,7 +12,7 @@ import { startFork } from "./fork.ts";
 
 const CLI = join(import.meta.dirname, "../src/cli.ts");
 const say = (text: string) => console.log(`\n\x1b[1m${text}\x1b[0m`);
-say("Copying BNB Chain to this machine, a few seconds…");
+say("Copying BNB Chain to this machine, up to two minutes…");
 const fork = await startFork();
 const home = (who: string) => join(fork.homes, who);
 

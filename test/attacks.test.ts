@@ -41,7 +41,7 @@ test("a second attempt makes the same notes, also when the fee has fallen", asyn
   w.fees = [(9n * E15) / 10n]; // needs both notes
   let held: any;
   w.relay = async (p: any) => { held = p; throw new Error("timeout"); };
-  await assert.rejects(core.pay(bill, true), /same command again/);
+  await assert.rejects(core.pay(bill, true, { link: true }), /same command again/);
   w.fees = [E15 / 10n]; // one would do
   // The first attempt lands while the second one is on its way.
   w.relay = async () => { land(hash(2), outputsOf(held), held.recipient.hint); throw new Error("note already spent"); };
@@ -78,6 +78,17 @@ test("the fee in the books is the fee in the proof, and a jump stops the payment
   w.notes = [note(20n * E15, 1)];
   w.fees = [50_000_000_000_000n, 1_000_000_000_000_000n];
   await assert.rejects(core.pay(await makeBill(), true), /Nothing was sent/);
+});
+
+test("a fee that rises a little above what the notes hold leaves no half payment", async () => {
+  w.notes = [note(4n * E15 + 50_000n, 1)];
+  w.fees = [50_000n, 60_000n];
+  w.relay = honest(8);
+  const bill = await makeBill();
+  await assert.rejects(core.pay(bill, true), /these notes are too small for it. Nothing was sent/);
+  assert.equal(ledger().length, 0, "or the next try would have to use the same notes");
+  w.fees = [50_000n];
+  assert.equal((await core.pay(bill, true) as any).paid, true);
 });
 
 test("a note of nothing with the bill's tag does not get into the receipt", async () => {
@@ -139,6 +150,12 @@ test("a public node that forgets old transactions does not make a good receipt l
     try { return (await check(r)).lines.at(-1)!.state; } finally { globalThis.fetch = pretend; }
   };
   for (const forgets of [{ result: null }, { error: { code: -32000, message: "pruned" } }]) assert.deepEqual([await state(good, () => forgets), await state(never, () => forgets)], ["pass", "fail"]);
+  // About a payment of yesterday the forgetful node is not asked at all, so the page shows no red errors.
+  for (const c of w.commitments.keys()) w.commitments.set(c, BigInt(Math.floor(Date.now() / 1000) - 90_000));
+  let asked = 0;
+  assert.equal(await state(good, () => void asked++), "pass");
+  assert.equal(asked, 0);
+  assert.equal(await state(never, () => ({ result: null })), "fail");
 });
 
 test("a command killed in the middle leaves no lock, and six at once wait for each other", { timeout: 30_000 }, async () => {

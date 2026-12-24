@@ -1,17 +1,15 @@
-// The checker of the page. All rules live in ../src/check.ts, the same file the command line uses.
+// The checker of the page and the live counter. All rules live in ../src/check.ts, the same file the command line uses. The slips are in steps.ts.
 import { check } from "../src/check.ts";
 import type { Result } from "../src/check.ts";
 import type { Receipt } from "../src/bill.ts";
 import { symbolOf, units } from "../src/chain.ts";
+import { el, lineOf, steps } from "./steps.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const file = $<HTMLTextAreaElement>("file"), result = $("result"), go = $<HTMLButtonElement>("go"), forge = $("forge");
-const el = (tag: string, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 /** Only a good receipt can be forged for the show, and every try starts from it again. */
 let good = "";
 let turn = 0;
-
-const WORDS = { pass: "Right", fail: "Wrong", unknown: "Not known" };
 
 function show(r: Result) {
   const state = r.ok ? "pass" : r.lines.some((l) => l.state === "fail") ? "fail" : "unknown";
@@ -23,14 +21,7 @@ function show(r: Result) {
   }
   // What is wrong comes first, the rest keeps its order.
   const rank = { fail: 0, unknown: 1, pass: 2 };
-  for (const l of [...r.lines].sort((a, b) => rank[a.state] - rank[b.state])) {
-    const line = el("div", `line ${l.state}`), text = el("div"), first = el("p");
-    first.append(el("strong", "", l.title), " ", el("code", "", l.detail));
-    text.append(first);
-    if (l.state === "pass") text.append(el("p", "", `Proves: ${l.proves}`), ...(l.provesNot ? [el("p", "", `Does not prove: ${l.provesNot}`)] : []));
-    line.append(el("b", "", WORDS[l.state]), text);
-    parts.push(line);
-  }
+  parts.push(...[...r.lines].sort((a, b) => rank[a.state] - rank[b.state]).map((l) => lineOf(l)));
   result.replaceChildren(...parts);
 }
 
@@ -54,6 +45,8 @@ async function run() {
     show(r);
     if (r.ok) good = file.value;
     forge.hidden = !good;
+    // On a phone the result is below everything one can press here.
+    if (matchMedia("(max-width:860px)").matches) result.scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) result.replaceChildren(el("p", "empty", "This file could not be checked. It is not a receipt we understand."));
   } finally {
@@ -73,12 +66,15 @@ const tricks: Record<string, (r: any) => void> = {
 };
 
 go.onclick = run;
-$("sample").onclick = async () => {
+async function sample() {
   const answer = await fetch("receipt.json").catch(() => undefined);
   if (!answer?.ok) return result.replaceChildren(el("p", "empty", "Our receipt did not load. Try again."));
   file.value = await answer.text();
   await run();
-};
+}
+$("sample").onclick = sample;
+// Two links lead here from above. They also press the button.
+for (const id of ["ours", "whole"]) $(id).addEventListener("click", () => void sample());
 $<HTMLInputElement>("pick").onchange = async (e) => {
   const chosen = (e.target as HTMLInputElement).files?.[0];
   if (chosen) (file.value = await chosen.text()), await run();
@@ -93,14 +89,16 @@ forge.onclick = async (e) => {
 };
 
 // ---- the live counter ----
-// Without our service, or while it is closed, the section keeps showing a finished purchase.
+// Only where a counter answers is there a section for it. While it is closed the section shows its last purchase.
 
 type Step = "asked" | "bill" | "paid" | "goods";
 interface Deal { number?: string; receipt?: Receipt; fee?: string; goods?: string; text?: string; steps: { step: Step; ms: number }[]; at?: number }
 interface Job extends Deal { id: string; state: "waiting" | "running" | "done" | "failed"; error?: string; again?: number; before?: number; ms?: number }
 interface Status { open: boolean; why?: string; error?: string; network: "copy" | "bnb"; rpc?: string; offer: string; price: string; longest: number; examples: string[]; left: { today: number; ever: number }; last?: Deal }
 
-const counter = new URL(`${$("counter").dataset.counter}`, location.href).href;
+/** data-counter names it, web/build.sh writes it there. On this machine it sits beside the page: npm run live. */
+const place = $("counter").dataset.counter || (location.hostname === "127.0.0.1" ? "live" : "");
+const counter = new URL(place, location.href).href;
 const order = $<HTMLFormElement>("order"), sentence = $<HTMLInputElement>("sentence"), buy = $<HTMLButtonElement>("buy"), says = $("says");
 const slips = [...document.querySelectorAll<HTMLElement>("#slips > li")];
 let state: Status | undefined, shownReceipt: Receipt | undefined;
@@ -166,9 +164,11 @@ async function look({ first = false, mine = false } = {}) {
     state = body;
   } catch {
     order.hidden = true;
-    if (first) says.textContent = "Our live counter is closed at the moment. This purchase was recorded on December 23.";
+    if (first) $("counter").hidden = true;
     return;
   }
+  const shown = state.open || mine || state.last !== undefined;
+  $("counter").hidden = $("counter-leak").hidden = !shown;
   order.hidden = !state.open;
   sentence.placeholder = state.examples[0]!;
   $("terms").textContent = `Both agents are ours. We pay ${state.price} and the relayer's fee, you pay nothing. ${state.left.today} left today, ${state.left.ever} in all. The seller has a word list, not a model, so expect clumsy German. Type nothing private.${state.network === "copy" ? " This counter runs on a private copy of BNB Chain, without real money." : ""}`;
@@ -179,7 +179,7 @@ async function look({ first = false, mine = false } = {}) {
   count();
   if (first && state.open) $("deal-title").textContent = "Start a purchase yourself";
   if (!state.open && !mine) {
-    says.textContent = state.last ? state.error! : `${state.error!.replace(" Below is the last one.", "")} This purchase was recorded on December 23.`;
+    says.textContent = state.error ?? "";
     if (state.last) showLast(state.last);
   } else if (first && state.open) says.textContent = "Below is a purchase we recorded on December 23.";
 }
@@ -233,4 +233,15 @@ $("mine").onclick = async () => {
   $("check").scrollIntoView();
   await run();
 };
-void look({ first: true });
+if (place) void look({ first: true });
+
+// ---- the film and the slips ----
+
+$("play")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  const movie = $<HTMLVideoElement>("movie");
+  movie.scrollIntoView({ block: "center" });
+  movie.focus({ preventScroll: true });
+  void movie.play().catch(() => {}); // the browser may want a press on the player itself
+});
+steps();

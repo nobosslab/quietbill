@@ -22,7 +22,10 @@ const { split } = await import(P + "limits.ts");
 export { POOL, TOKENS, CHAIN_ID, commitmentOf };
 /** The state of the pretend world. A test changes it to attack. */
 let seq = 1;
-export const w: any = { commitments: new Map<bigint, bigint>(), txs: new Map<string, any>(), noteEvents: [], notes: [], scans: [], ahead: 0, rate: 1, fees: [], quotes: 0, onDiscover: () => {}, relay: null };
+export const w: any = { commitments: new Map<bigint, bigint>(), txs: new Map<string, any>(), noteEvents: [], notes: [], scans: [], ahead: 0, rate: 1, fees: [], quotes: 0, onDiscover: () => {}, relay: null, deposits: undefined, ragequits: [], logs: [], /** So many blocks is the server behind that is asked for events. */ behind: 0 };
+/** The pool's public list: what a test says in w.deposits, otherwise every note of ours came in by a deposit of its own. */
+const list = () => w.deposits ?? w.notes.map((n: any) => deposit(me.address, 1, n));
+export const deposit = (by: string, block: number, n: any = note(20n * E15, 0)) => ({ depositAddress: by, asset: n.tokenId, outputCommitment: n.commitment, blockNumber: toHex(block), logIndex: 0 });
 const ABI = parseAbi(["function commitments(uint256) view returns (uint256)", "event Note(bytes32 indexed hint, bytes data)",
   "event Transacted(uint256[] outputCommitments, uint256[] nullifierHashes, address indexed asset, uint256 withdrawnValue, address indexed caller)"]);
 export const hash = (n: number) => pad(toHex(n)) as Hex;
@@ -58,7 +61,7 @@ globalThis.fetch = (async (u: any, o: any) => {
 }) as any;
 const client = {
   chain: undefined, transport: { url: "http://fake" },
-  getGasPrice: async () => 1n, getBlock: async () => ({ timestamp: BigInt(Math.floor(Date.now() / 1000) + w.ahead) }), getBlockNumber: async () => 1n, getLogs: async () => [], getBalance: async () => 10n ** 18n,
+  getGasPrice: async () => 1n, getBlock: async () => ({ timestamp: BigInt(Math.floor(Date.now() / 1000) + w.ahead) }), getBlockNumber: async () => 1n, getLogs: async (q: any) => { if (q.toBlock !== "latest" && q.toBlock > 1n - BigInt(w.behind)) throw new Error("block range extends beyond current head block"); return q.event.name === "Deposited" ? w.logs : []; }, getBalance: async () => 10n ** 18n,
   waitForTransactionReceipt: async () => ({ status: "success", logs: [] }),
   getTransactionReceipt: async ({ hash }: any) => ({ status: "success", blockNumber: 1n, logs: w.txs.get(hash) ?? [] }),
   readContract: async (c: any) => c.functionName === "commitments" ? (w.commitments.get(c.args[0]) ?? 0n)
@@ -71,7 +74,8 @@ const session = {
 };
 const real = { ...(await import(P + "pool.ts")) }; // keys, sealed store and bill secrets are the real ones
 mock.module(P + "pool.ts", { exports: {
-  asp: () => ({ getNoteEvents: async () => ({ events: w.noteEvents, lastSyncedBlock: "0x1" }) }), chainClient: () => client,
+  asp: () => ({ getNoteEvents: async () => ({ events: w.noteEvents, lastSyncedBlock: "0x1" }),
+    getEventSnapshot: async () => { if (w.deposits === "gone") throw new Error("the ASP is away"); return { snapshotBlockNumber: "0x0", deposits: list(), ragequits: w.ragequits, ...(w.drops ? { drops: w.drops } : {}) }; } }), chainClient: () => client,
   Circuits: class { async ready() {} }, openWallet: real.openWallet, requestFrom: real.requestFrom, openSession: async () => session, relayer: async () => ({}),
   relayers: { getTransferQuote: async () => ({ feeCommitment: { feeAmount: String(w.fees[Math.min(w.quotes++, w.fees.length - 1)]) } }),
     getWithdrawalQuote: async (_: any, q: any) => ({ feeCommitment: { feeAmount: "1000", amountSent: String(BigInt(q.amount) + 1000n) } }) },
@@ -82,11 +86,11 @@ export const me = core.store.account();
 core.store.startLimits();
 export const E15 = 10n ** 15n;
 export const note = (value: bigint, label: number, status = "ACTIVE") => ({ commitment: hash(1000 + seq++), value: toHex(value), label: hash(label), tokenId: TOKENS.BNB.id, noteAddressHash: hash(1), isOwned: true, status, createdAtBlock: "0x1" });
-export async function makeBill(o: any = {}) {
+export async function makeBill(o: any = {}, by = payee) {
   const id = BigInt(777 + seq++), t = Math.floor(Date.now() / 1000);
-  const terms: any = { type: "quietbill", version: 1, chainId: CHAIN_ID, pool: POOL, number: "QB-1", text: "Translate", price: "0.004 BNB", payee: payee.address, payer: me.address, token: TOKENS.BNB.id,
+  const terms: any = { type: "quietbill", version: 1, chainId: CHAIN_ID, pool: POOL, number: "QB-1", text: "Translate", price: "0.004 BNB", payee: by.address, payer: me.address, token: TOKENS.BNB.id,
     amount: (4n * E15).toString(), issuedAt: t - 5, expiresAt: t + 3600, request: { paymentId: toHex(id), noteAddressHashes: [1, 2, 3, 4, 5].map((i) => toHex(id * 10n + BigInt(i))), tag: toHex(poseidon1([id]), { size: 32 }), paymentPubKey: toHex(9n, { size: 32 }) }, ...o };
-  return { ...terms, signature: await payee.signTypedData(billTypedData(terms)) };
+  return { ...terms, signature: await by.signTypedData(billTypedData(terms)) };
 }
 /** what an honest pool does with a relayed transfer */
 export function outputsOf(p: any): bigint[] {
@@ -94,4 +98,4 @@ export function outputsOf(p: any): bigint[] {
   return split(notes, BigInt(p.amount)).payments.map((x: any, i: number) => commitmentOf({ noteAddressHash: p.recipient.noteAddressHash[i], tokenId: p.tokenId, value: x.value.toString(), label: x.label }));
 }
 export const ledger = () => JSON.parse(readFileSync(join(home, "payments.json"), "utf8"));
-export const reset = () => { w.notes = []; w.noteEvents = []; w.commitments.clear(); w.txs.clear(); w.quotes = 0; w.scans = []; w.ahead = 0; w.fees = [50_000_000_000_000n]; w.onDiscover = () => {}; writeFileSync(join(home, "payments.json"), "[]"); };
+export const reset = () => { w.notes = []; w.noteEvents = []; w.commitments.clear(); w.txs.clear(); w.quotes = 0; w.scans = []; w.ahead = 0; w.fees = [50_000_000_000_000n]; w.onDiscover = () => {}; w.deposits = w.drops = undefined; w.ragequits = []; w.logs = []; w.behind = 0; writeFileSync(join(home, "payments.json"), "[]"); };

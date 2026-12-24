@@ -4,7 +4,8 @@ import type { Address } from "viem";
 
 export const CHAIN_ID = 56;
 export const RPC = "https://bsc-rpc.publicnode.com"; // answers calls and eth_getLogs for recent blocks, also from a web page
-/** Asked when RPC refuses: since December 2026 that one gives no transactions older than about a day. This one is BNB Chain's own. */
+/** Since December 2026 RPC refuses questions about transactions older than about a day. So this one, BNB Chain's own, is asked first about
+ *  older payments, and about others when RPC refuses. */
 export const RPC_OLD = "https://bsc-dataseed.bnbchain.org";
 export const EXPLORER = "https://bscscan.com/tx/";
 

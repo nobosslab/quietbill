@@ -161,11 +161,12 @@ export async function check(file: unknown, options: { rpc?: string; transport?: 
   let detail = why || "The node did not answer. Try again or use another one.";
   if (landed) {
     try {
-      const tx = await client.getTransactionReceipt({ hash: r.transaction }).catch((e: Error) => {
-        // Public nodes forget old transactions, and some then answer "none" instead of an error. That is no proof against a receipt, so the other one is asked too.
-        if (e.name !== "TransactionReceiptNotFoundError" || options.rpc || options.transport) throw e;
-        return createPublicClient({ transport: http(RPC_OLD, { timeout: 15_000, retryCount: 1 }) }).getTransactionReceipt({ hash: r.transaction });
-      });
+      const ask = (url: string) => createPublicClient({ transport: http(url, { timeout: 15_000, retryCount: 1 }) }).getTransactionReceipt({ hash: r.transaction });
+      // Public nodes forget old transactions, and some then answer "none" instead of an error. That is no proof against a receipt. So RPC_OLD has
+      // the last word, and for a payment of some hours ago it is asked first: a refusal by the other one would stand in red in the browser.
+      const old = Date.now() / 1000 - Number(last) > 6 * 3600;
+      const tx = await (options.rpc || options.transport ? client.getTransactionReceipt({ hash: r.transaction })
+        : old ? ask(RPC_OLD).catch((e) => ask(RPC).catch(() => { throw e; })) : ask(RPC).catch(() => ask(RPC_OLD)));
       const logs = parseEventLogs({
         abi: POOL_ABI,
         logs: tx.logs.filter((l) => isAddressEqual(l.address, POOL)),

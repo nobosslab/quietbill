@@ -57,9 +57,15 @@ export class Circuits implements ICircuitArtifacts {
       const bytes = new Uint8Array(readFileSync(path));
       if (right(bytes)) return bytes;
     }
-    const answer = await fetch(`${PARTS[part].at}/${REPO}/${name}/${file}`, { signal: AbortSignal.timeout(300_000) });
-    if (!answer.ok) throw new Refusal(`The circuit ${name} could not be loaded (${answer.status}).`);
-    const bytes = new Uint8Array(await answer.arrayBuffer());
+    let bytes: Uint8Array | undefined, why = "";
+    for (const wait of [0, 2_000, 6_000]) {
+      if (bytes) break;
+      await new Promise((r) => setTimeout(r, wait));
+      const answer = await fetch(`${PARTS[part].at}/${REPO}/${name}/${file}`, { signal: AbortSignal.timeout(300_000) }).catch((e: Error) => ({ ok: false as const, status: e.name }));
+      if (answer.ok) bytes = await answer.arrayBuffer().then((b) => new Uint8Array(b), () => undefined);
+      why = String(answer.status);
+    }
+    if (!bytes) throw new Refusal(`The circuit ${name} could not be loaded from GitHub (${why}), so nothing can be proved yet. Run the same command again later: what has arrived is kept.`);
     if (!right(bytes)) throw new Refusal(`The circuit ${name} from GitHub does not match the checksum in the SDK.`);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(`${path}.${process.pid}`, bytes);

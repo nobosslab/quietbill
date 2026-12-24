@@ -97,7 +97,11 @@ test("both agents register, the payer deposits, the pool approves", { timeout: 3
   assert.equal((await good("payer", "status")).notes.length, 0, "without --send nothing is deposited");
   await measure("deposit BNB", [(await good("payer", "deposit", "0.02", "--send")).transaction]);
   await measure("deposit USDT, without the approval", [(await good("payer", "deposit", "30", "--token", "USDT", "--send")).transaction]);
-  assert.equal((await good("payer", "status")).BNB.waiting, "0.02");
+  const seen = await good("payer", "status");
+  assert.equal(seen.BNB.waiting, "0.02");
+  // The USDT went in through another contract, and is known as ours all the same.
+  for (const token of ["BNB", "USDT"]) assert.match(seen[token].privacy, new RegExp(`Since your last deposit nobody else has put in ${token}`));
+  assert.deepEqual(seen.notes.map((n: Any) => n.privacy), ["No seller has seen this deposit.", "No seller has seen this deposit."]);
 });
 
 test("a deposit the pool never approves comes back whole", { timeout: 300_000 }, async () => {
@@ -308,12 +312,24 @@ test("the same in USDT, which the pool keeps as ppUSDT", { timeout: 300_000 }, a
   assert.ok(got > parseEther("4.99") && got < parseEther("5.01"), `${formatEther(got)} USDT arrived`);
 });
 
-test("one bill paid from two deposits", { timeout: 400_000 }, async () => {
-  setLimits("payer", { BNB: { bill: "1", day: "1", fee: "0.001" } });
+test("a second seller gets a second deposit, joining the two needs a yes, and the owner can ask for company", { timeout: 500_000 }, async () => {
+  const wide = { BNB: { bill: "1", day: "1", fee: "0.001" } };
+  setLimits("payer", wide);
   await good("payer", "deposit", "0.02", "--send");
   await fork.approve(await labels("payer"));
+  const second = await good("unlucky", "bill", "0.002", "--for", "A second seller");
+  const apart = await good("payer", "pay", second.file, "--send");
+  assert.match(apart.privacy, /nobody else has put in BNB: .* No seller has seen the deposit it comes from/);
+  assert.notEqual((json(apart.receipt) as Receipt).notes[0]!.label, receipt.notes[0]!.label, "though the first deposit had enough left");
+
   const made = await good("payee", "bill", "0.022", "--for", "Bigger job");
-  const paid = await good("payer", "pay", made.file, "--send");
+  assert.match((await good("payer", "pay", made.file)).needsLink, /--link/);
+  await refused(/joins 2 of them, .* Nothing was paid/, "payer", "pay", made.file, "--send");
+  setLimits("payer", { ...wide, othersSinceDeposit: 1 });
+  await refused(/so far there are 0. Nothing was paid. Wait for 1 more/, "payer", "pay", made.file, "--send", "--link");
+  await good("unlucky", "deposit", "0.02", "--send");
+  const paid = await good("payer", "pay", made.file, "--send", "--link");
+  assert.match(paid.privacy, /only 1 other has put in BNB: .* joins 2 of them/);
   assert.equal(paid.receiptChecked, true);
   assert.equal((json(paid.receipt) as Receipt).notes.length, 2);
   assert.equal((await good("payee", "inbox")).bills.find((b: Any) => b.number === made.number).state, "paid");
@@ -416,4 +432,9 @@ test("the formula is the SDK's", async () => {
   const [n] = receipt.notes;
   const inner = hash.hash([n!.noteAddressHash, n!.tokenId, `0x${BigInt(n!.value).toString(16)}`, "0x0"]);
   assert.equal(commitmentOf(n!), BigInt(hash.hash([inner, n!.label])));
+});
+
+test("the copy never asks a public node for logs, which most of them refuse or answer after many seconds", () => {
+  assert.ok(fork.nodes.asked.length > 0);
+  assert.deepEqual(fork.nodes.asked.filter((a) => a.method === "eth_getLogs").map((a) => a.params), []);
 });

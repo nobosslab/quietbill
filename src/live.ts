@@ -126,7 +126,18 @@ export async function startAgents(c: Config, log: (line: string) => void, throug
   let url: string | undefined, seller: ChildProcess, buyer: ChildProcess | undefined, closed = false, pause = 2000;
   const open = () =>
     new Promise<void>((ready, fail) => {
-      const agent = (seller = start(c.seller, { role: "seller", price: c.price, text: OFFER, port: c.port + 1 }));
+      const gone = () => {
+        url = undefined;
+        fail(new Refusal("The seller did not open."));
+        if (!closed) setTimeout(() => void (closed || open().catch(() => {})), (pause = Math.min(pause * 2, 60_000))).unref();
+      };
+      let agent: ChildProcess;
+      try {
+        agent = seller = start(c.seller, { role: "seller", price: c.price, text: OFFER, port: c.port + 1 });
+      } catch (e) {
+        log(`seller fell: ${clean((e as Error).message)}`);
+        return gone(); // some errors do not come as an event, too little memory is one
+      }
       agent.on("message", (m) => {
         const said = m as Said;
         if (said.say !== "open") return;
@@ -138,11 +149,6 @@ export async function startAgents(c: Config, log: (line: string) => void, throug
         (url = through(said.url)), (pause = 2000);
         ready();
       });
-      const gone = () => {
-        url = undefined;
-        fail(new Refusal("The seller did not open."));
-        if (!closed) setTimeout(() => void (closed || open().catch(() => {})), (pause = Math.min(pause * 2, 60_000))).unref();
-      };
       agent.on("exit", gone);
       if (!agent.pid) agent.on("error", gone); // it never started, so it never exits
     });
@@ -177,7 +183,7 @@ export const clean = (why: string, text = "") =>
 
 const REASONS: [RegExp, string][] = [
   [/relayer|not on the chain/i, "The relayer does not take our payment right now."],
-  [/limit/i, "Our buyer's owner allows no more than this today."],
+  [/owner's limit|limits\.json/i, "Our buyer's owner allows no more than this today."],
   [/waits for the pool's screening/i, "The pool has not approved our buyer's money yet."],
   [/not enough approved money/i, "Our buyer has no money left in the pool."],
   [/does not answer|answered \d|broke/i, "The selling agent does not answer."],
@@ -236,7 +242,7 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
   const store = new Store(c.folder);
   const jobs = new Map<string, Job>(), waiting: Job[] = [];
   let current: Job | undefined, closed = false, free: () => void = () => {};
-  let ledger = agents.payments();
+  let ledger = agents.payments(), torn = false;
   let last = store.read<Last | null>("last.json", null);
   if ((last?.made ?? 0) > ledger.length)
     throw new Refusal(`The buyer's payments.json knows ${ledger.length} purchases, this counter has made ${last!.made}. With a ledger that forgets, the limits begin again. Bring the file back, or delete ${store.path("last.json")} to count anew.`);
@@ -248,9 +254,18 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
   let release: () => void = () => {};
   await new Promise<void>((held, fail) => void store.exclusive(() => (held(), new Promise<void>((r) => (release = r))), "live.lock", 0).catch(() => fail(new Refusal("This counter is running already."))));
 
+  /** The ledger only grows. When purchases are missing from it, the file was lost or put back while we run, and the limits must not begin again. */
+  function recount() {
+    const is = agents.payments();
+    if (ledger.every((e) => is.some((x) => x.id === e.id))) return void (ledger = is);
+    if (!torn) log(`the buyer's payments.json has lost purchases, it knows ${is.length} and there were ${ledger.length}. Closed until the file is back and the counter starts anew`);
+    torn = true;
+  }
+
   /** Why nobody can buy now. For a new order everything that waits or runs counts as bought, for the one whose turn it is only what was paid. */
   function shut(turn = false): { why: string; error: string } | undefined {
     if (existsSync(store.path("STOP"))) return { why: "stopped", error: "The counter is closed by its owner." };
+    if (torn) return { why: "ledger", error: "The counter is closed: our buyer's list of purchases is not complete." };
     const pending = turn ? 0 : waiting.length + (current ? 1 : 0), today = ledger.filter((e) => e.at > now() - DAY);
     if (ledger.length + pending >= c.total) return { why: "total", error: `All ${c.total} live purchases have been made. Below is the last one.` };
     // Also a quarter of them in any six hours, so that one busy hour does not close the counter for the rest of the day.
@@ -281,7 +296,7 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
     if (!old) store.write("job.json", { id: job.id, text: job.text, url: job.url, at: job.at });
     for (let tries = 1; ; tries++) {
       const end = await agents.buy(job.url, job.text, (said) => {
-        if (said.say === "bill" && !job.number) (job.number = said.number), mark("bill");
+        if (said.say === "bill") job.number || mark("bill"), (job.number = said.number); // a second try can have a bill of its own
         if (said.say === "receipt" && !job.receipt) ([job.receipt, job.fee] = [said.receipt, said.fee]), mark("paid");
       }).catch((e: Error): End => ({ say: "failed", paid: "maybe", expired: false, why: e.message })); // no process could be started, which says nothing about an earlier try
       if (closed) return;
@@ -291,7 +306,7 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
         delete job.again;
         mark("goods");
         const ours = EXAMPLES.includes(job.text) ? { text: job.text, goods: job.goods } : {};
-        last = { number: job.number, receipt: job.receipt, fee: job.fee, steps: job.steps, at: now(), made: agents.payments().length, ...ours } as Last;
+        last = { number: job.number, receipt: job.receipt, fee: job.fee, steps: job.steps, at: now(), made: Math.max(ledger.length, agents.payments().length), ...ours } as Last;
         store.write("last.json", last);
         log(`${short} bought ${job.number} in ${(job.steps.at(-1)!.ms / 1000).toFixed(1)} s, ${job.receipt?.transaction}`);
         break;
@@ -345,7 +360,7 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
     while (!closed && (current ??= next())) {
       const job = current;
       try {
-        ledger = agents.payments(); // its owner may have paid from this wallet by hand
+        recount(); // its owner may have paid from this wallet by hand
         // Whoever has waited very long behind a stuck purchase has gone, and nobody would see the goods.
         const no = job.state !== "waiting" ? undefined : now() - job.at > 600 ? { error: "The purchase before yours took too long." } : shut(true);
         if (no) unpaid(job, no.error);
@@ -355,12 +370,13 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
         if (job.state !== "done") (job.state = "failed"), (job.error ??= "Something failed on our side.");
       }
       if (closed) break;
-      ledger = agents.payments();
+      recount();
       current = undefined;
       for (const [id, j] of jobs) if (j.at < now() - 2 * PATIENCE && j !== job && !waiting.includes(j)) jobs.delete(id);
     }
     working = false;
   }
+  const resume = () => void (kept && !existsSync(store.path("STOP")) && work());
 
   const view = (j: Job) => ({
     id: j.id, state: j.state, steps: j.steps, number: j.number, goods: j.goods, receipt: j.receipt, fee: j.fee, error: j.error, again: j.again,
@@ -416,7 +432,7 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
 
     const path = (req.url ?? "/").split("?")[0]!;
     if (path === "/live" && req.method === "OPTIONS") return answer(ours ? 204 : 403);
-    if (path === "/live" && req.method === "GET") return answer(200, status());
+    if (path === "/live" && req.method === "GET") return resume(), answer(200, status());
     if (path === "/live" && req.method === "POST") {
       // A browser names the page it comes from, and asks first for this content type. So no other page can spend our purchases with its visitors.
       if (!ours) return answer(403, { error: "Purchases start on our own page only." });
@@ -458,7 +474,7 @@ export async function counter(c: Config, agents: Agents, options: { log?: (line:
   };
   await new Promise<void>((ready, fail) => server.once("error", fail).listen(c.port, "127.0.0.1", ready)).catch((e) => (close(), Promise.reject(e)));
 
-  if (kept && !existsSync(store.path("STOP"))) void work();
+  resume();
   log(`open on port ${c.port}, ${copy ? "a private copy of the chain" : "REAL MONEY"}, ${ledger.length} of ${c.total} purchases made`);
   return { url: `http://127.0.0.1:${c.port}/`, close };
 }

@@ -10,11 +10,23 @@ export interface Limits {
   USDT?: { bill: string; day: string; fee: string };
   /** When present, only these addresses can be paid. */
   payees?: string[];
+  /** So many others must have put in the same token since the last deposit of this wallet, before anything is paid. 0 or absent: no such rule. */
+  othersSinceDeposit?: number;
+  /** true: a deposit that one seller has seen never pays another one. Otherwise it can, when the payer agrees to it each time. */
+  oneSellerPerDeposit?: boolean;
 }
 export const DEFAULT_LIMITS: Limits = {
   BNB: { bill: "0.01", day: "0.02", fee: "0.001" },
   USDT: { bill: "10", day: "20", fee: "0.5" },
+  othersSinceDeposit: 0,
+  oneSellerPerDeposit: false,
 };
+/** The two rules about privacy. A value we cannot read is refused, and not taken for "off". */
+export function rulesOf({ othersSinceDeposit = 0, oneSellerPerDeposit = false }: Limits) {
+  if (!Number.isSafeInteger(othersSinceDeposit) || othersSinceDeposit < 0) throw new Refusal("limits.json: othersSinceDeposit must be a whole number, like 3. 0 switches it off.");
+  if (typeof oneSellerPerDeposit !== "boolean") throw new Refusal("limits.json: oneSellerPerDeposit must be true or false.");
+  return { othersSinceDeposit, oneSellerPerDeposit };
+}
 
 /** One line of payments.json. It is written before the relayer gets the proof, so a crash cannot forget a payment. */
 export interface Entry {
@@ -31,6 +43,10 @@ export interface Entry {
   outputs: PaidNote[];
   transaction?: Hex;
   receipt?: string;
+  /** The web address it was bought from, like "https://shop.example". Lines from before December 25, 2026 and bills paid from a file have none. */
+  shop?: string;
+  /** What others could guess about this payment when it was made. */
+  privacy?: string;
 }
 
 const DAY = 86_400;
@@ -85,7 +101,7 @@ export function split(notes: Spendable[], amount: bigint) {
 }
 
 /** The fewest notes that cover amount and fee, and among those the smallest sum, so big notes stay whole. */
-export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): N[] {
+export function fewest<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): { notes?: N[]; most: bigint } {
   const need = amount + fee;
   const notes = all.filter((n) => BigInt(n.value) > 0n).sort((a, b) => (BigInt(a.value) < BigInt(b.value) ? 1 : -1)).slice(0, 20);
   let most = 0n;
@@ -103,9 +119,45 @@ export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bi
       for (let i = from; i < notes.length; i++) walk(i + 1, [...chosen, notes[i]!], sum + BigInt(notes[i]!.value));
     };
     walk(0, [], 0n);
-    if (best) return best;
+    if (best) return { notes: best, most };
   }
-  throw new Refusal(
-    `Not enough approved money in the pool: ${formatUnits(need, 18)} needed with the fee, ${formatUnits(most, 18)} can be spent in one payment.`,
-  );
+  return { most };
+}
+const tooLittle = (need: bigint, most: bigint) =>
+  new Refusal(`Not enough approved money in the pool: ${formatUnits(need, 18)} needed with the fee, ${formatUnits(most, 18)} can be spent in one payment.`);
+/** For a withdrawal. Nobody gets to see a label there, so any deposit will do. */
+export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): N[] {
+  const { notes, most } = fewest(all, amount, fee, payNotes);
+  if (!notes) throw tooLittle(amount + fee, most);
+  return notes;
+}
+
+// ---- which deposit pays whom ----
+
+/** What is known about a label, seen from the seller who is to be paid now. */
+export interface Seen {
+  /** This seller has been paid from it before. */
+  here: boolean;
+  /** So many others know it. */
+  others: number;
+  /** One of them knows our address too: a customer who paid us with it. That is worse than any number of sellers, who know a purchase only. */
+  named?: boolean;
+}
+/** Every receipt shows the label of the deposit it was paid from, and sellers can compare. So first a deposit that this seller knows already,
+ *  then one that nobody knows. Only when neither is enough: several of them in one payment, then one that other sellers know, then anything.
+ *  Those three tell a seller something new, see `asks`. With `strict` a deposit that others know is not used at all. */
+export function pickFor<N extends Spendable>(all: N[], amount: bigint, fee: bigint, seen: (label: Hex) => Seen, strict: boolean): N[] {
+  const deposits = [...Map.groupBy(all, (n) => BigInt(n.label)).values()].map((notes) => ({ notes, ...seen(notes[0]!.label) }));
+  const allowed = deposits.filter((d) => !strict || d.others === 0), quiet = allowed.filter((d) => d.here || d.others === 0);
+  const sum = (notes: N[]) => notes.reduce((s, n) => s + BigInt(n.value), 0n);
+  /** The best one alone: not from a customer, known to the fewest others, then the fewest notes, then the smallest sum. */
+  const alone = (ds: typeof deposits) =>
+    ds.flatMap((d) => { const { notes } = fewest(d.notes, amount, fee, true); return notes ? [{ notes, others: d.others, named: Number(d.named ?? false) }] : []; })
+      .sort((a, b) => a.named - b.named || a.others - b.others || a.notes.length - b.notes.length || (sum(a.notes) < sum(b.notes) ? -1 : 1))[0]?.notes;
+  const together = (ds: typeof deposits) => fewest(ds.flatMap((d) => d.notes), amount, fee, true).notes;
+  const found = alone(quiet.filter((d) => d.here)) ?? alone(quiet) ?? together(quiet) ?? alone(allowed) ?? together(allowed);
+  if (found) return found;
+  if (allowed.length < deposits.length && fewest(all, amount, fee, true).notes)
+    throw new Refusal(`limits.json allows one seller per deposit, and the deposits that no other seller has seen hold too little: ${formatUnits(amount + fee, 18)} needed with the fee. Put in another one, and long before you need it: a payment soon after a deposit is easy to guess.`);
+  throw tooLittle(amount + fee, fewest(all, amount, fee, true).most);
 }
