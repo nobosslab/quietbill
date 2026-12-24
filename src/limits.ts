@@ -1,0 +1,111 @@
+// The owner's limits and the choice of notes. Pure functions, so the tests can try every corner.
+import { formatUnits, isAddress, isAddressEqual, parseUnits } from "viem";
+import type { Address, Hex } from "viem";
+import { Refusal } from "./bill.ts";
+import type { PaidNote } from "./bill.ts";
+import type { Symbol } from "./chain.ts";
+
+export interface Limits {
+  BNB?: { bill: string; day: string; fee: string };
+  USDT?: { bill: string; day: string; fee: string };
+  /** When present, only these addresses can be paid. */
+  payees?: string[];
+}
+export const DEFAULT_LIMITS: Limits = {
+  BNB: { bill: "0.01", day: "0.02", fee: "0.001" },
+  USDT: { bill: "10", day: "20", fee: "0.5" },
+};
+
+/** One line of payments.json. It is written before the relayer gets the proof, so a crash cannot forget a payment. */
+export interface Entry {
+  id: string;
+  kind: "bill" | "withdraw";
+  state: "started" | "done";
+  to: Address;
+  symbol: Symbol;
+  /** Worth in BNB or USDT, 18 decimals. */
+  amount: string;
+  fee: string;
+  at: number;
+  inputs: Hex[];
+  outputs: PaidNote[];
+  transaction?: Hex;
+  receipt?: string;
+}
+
+const DAY = 86_400;
+
+function money(v: unknown, name: string): bigint {
+  if (typeof v !== "string" || !/^\d+(\.\d{1,18})?$/.test(v)) throw new Refusal(`limits.json: ${name} must be a number in quotes, like "0.01".`);
+  return parseUnits(v, 18);
+}
+
+export function checkLimits(limits: Limits, ledger: Entry[], p: Pick<Entry, "id" | "to" | "symbol"> & { amount: bigint; fee: bigint }, now: number, own?: Address) {
+  const mine = limits[p.symbol];
+  if (!mine) throw new Refusal(`limits.json allows no payments in ${p.symbol}.`);
+  const say = (v: bigint) => `${formatUnits(v, 18)} ${p.symbol}`;
+  if (limits.payees !== undefined) {
+    if (!Array.isArray(limits.payees) || !limits.payees.every((a) => isAddress(a, { strict: false })))
+      throw new Refusal("limits.json: payees must be a list of addresses.");
+    const allowed = own ? [...limits.payees, own] : limits.payees;
+    if (!allowed.some((a) => isAddressEqual(a as Address, p.to))) throw new Refusal(`${p.to} is not on the owner's list of payees.`);
+  }
+  const most = money(mine.bill, `${p.symbol}.bill`);
+  if (p.amount > most) throw new Refusal(`${say(p.amount)} is above the owner's limit for one payment, ${say(most)}.`);
+  const mostFee = money(mine.fee, `${p.symbol}.fee`);
+  if (p.fee > mostFee) throw new Refusal(`The relayer asks for ${say(p.fee)}, the owner's limit for a fee is ${say(mostFee)}.`);
+  const spent = ledger
+    .filter((e) => e.id !== p.id && e.symbol === p.symbol && e.at > now - DAY)
+    .reduce((s, e) => s + BigInt(e.amount) + BigInt(e.fee), 0n);
+  const mostDay = money(mine.day, `${p.symbol}.day`);
+  if (spent + p.amount + p.fee > mostDay)
+    throw new Refusal(`With ${say(spent)} spent in the last 24 hours, this would pass the owner's limit for a day, ${say(mostDay)}.`);
+}
+
+export interface Spendable {
+  commitment: Hex;
+  value: Hex;
+  label: Hex;
+}
+const MOST = 5; // the circuits take up to 5 notes in and 5 notes out
+
+/** Like the SDK: notes with one label are summed, every label gets a change note and, while money is due, a payment note. */
+export function split(notes: Spendable[], amount: bigint) {
+  const labels = new Map<Hex, bigint>();
+  for (const n of notes) labels.set(n.label, (labels.get(n.label) ?? 0n) + BigInt(n.value));
+  const payments: { label: Hex; value: bigint }[] = [];
+  let due = amount;
+  for (const [label, total] of labels) {
+    if (due <= 0n) break;
+    const value = total < due ? total : due;
+    payments.push({ label, value });
+    due -= value;
+  }
+  return { payments, outputs: labels.size + payments.length };
+}
+
+/** The fewest notes that cover amount and fee, and among those the smallest sum, so big notes stay whole. */
+export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): N[] {
+  const need = amount + fee;
+  const notes = all.filter((n) => BigInt(n.value) > 0n).sort((a, b) => (BigInt(a.value) < BigInt(b.value) ? 1 : -1)).slice(0, 20);
+  let most = 0n;
+  for (let size = 1; size <= Math.min(MOST, notes.length); size++) {
+    let best: N[] | undefined;
+    let bestSum = 0n;
+    const walk = (from: number, chosen: N[], sum: bigint) => {
+      if (chosen.length === size) {
+        const outputs = payNotes ? split(chosen, amount).outputs : new Set(chosen.map((n) => n.label)).size;
+        if (outputs > MOST) return;
+        if (sum > most) most = sum;
+        if (sum >= need && (!best || sum < bestSum)) [best, bestSum] = [chosen, sum];
+        return;
+      }
+      for (let i = from; i < notes.length; i++) walk(i + 1, [...chosen, notes[i]!], sum + BigInt(notes[i]!.value));
+    };
+    walk(0, [], 0n);
+    if (best) return best;
+  }
+  throw new Refusal(
+    `Not enough approved money in the pool: ${formatUnits(need, 18)} needed with the fee, ${formatUnits(most, 18)} can be spent in one payment.`,
+  );
+}

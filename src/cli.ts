@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+import { copyFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { Refusal } from "./bill.ts";
+import type { Symbol } from "./chain.ts";
+import type { Result } from "./check.ts";
+
+const HELP = `Quiet Bill: private invoices between agents, inside Privacy Pools v2 on BNB Chain.
+
+  setup [--send]                        address, balances, limits; --send registers in the pool's keystore
+  deposit AMOUNT [--token T] [--send]   put money into the pool (BNB from 0.02, USDT from about 10)
+  status                                what is in the pool and what can be spent
+  bill AMOUNT --for TEXT [--days N] [--token T] [--to PAYER] [--number X] [--out FILE]
+                                        write and sign a bill, one JSON file without any secret;
+                                        with --to only that address can prove it paid
+  pay FILE [--send] [--out FILE]        check a bill and show the fee; --send pays it and writes the receipt
+  inbox                                 which of your bills are paid
+  check FILE [--json]                   check a receipt; needs no wallet
+  withdraw AMOUNT ADDRESS [--token T] [--send]
+                                        take money out of the pool to any address
+  rescue [--waiting] [--send]           take back, in public, deposits that the pool refused;
+                                        with --waiting also those it has not decided on
+  sell PRICE --for TEXT --run COMMAND [--port N] [--minutes N] [--token T]
+                                        sell what a command prints, over http: 402, a bill, then the goods;
+                                        the buyer's text goes to its standard input
+  buy URL [--data TEXT] [--max "0.002 BNB"] [--out FILE] [--again]
+                                        buy from such an address, --max is the highest price; without it
+                                        only the terms are shown; --again repeats an old purchase
+  live FILE                             a counter for a web page: visitors type a sentence, one agent of ours
+                                        buys its translation from another; limits are in FILE, see live.json
+  mcp                                   the same for an agent, as an MCP server over stdio
+
+T is BNB (default) or USDT. Without --send nothing is spent.
+Folder: QUIETBILL_HOME (~/.quietbill). Wallet: wallet.key in it, or QUIETBILL_KEY. Limits: limits.json in it.
+Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.`;
+
+function show(value: unknown, indent = ""): string {
+  if (Array.isArray(value)) return value.length ? value.map((v) => `${indent}- ${show(v, indent + "  ").trimStart()}`).join("\n") : `${indent}none`;
+  if (typeof value !== "object" || value === null) return indent + String(value);
+  return Object.entries(value)
+    .filter(([, v]) => v !== undefined)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => {
+      const name = k.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+      return typeof v === "object" && v !== null ? `${indent}${name}:\n${show(v, indent + "  ")}` : `${indent}${name}: ${String(v)}`;
+    })
+    .join("\n");
+}
+
+function showCheck(r: Result): string {
+  const mark = { pass: "ok     ", fail: "WRONG  ", unknown: "UNKNOWN" };
+  const lines = r.lines.map((l) =>
+    [`${mark[l.state]} ${l.title}: ${l.detail}`, ...(l.state === "pass" ? [`          proves: ${l.proves}`, ...(l.provesNot ? [`          not:    ${l.provesNot}`] : [])] : [])].join("\n"),
+  );
+  const last = r.ok ? "The receipt is good." : r.lines.some((l) => l.state === "fail") ? "DO NOT TRUST THIS RECEIPT." : "NOT CHECKED TO THE END.";
+  return [...lines, "", last].join("\n");
+}
+
+async function main(argv: string[]): Promise<number> {
+  const { values: v, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
+      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" },
+    },
+  });
+  const [command, ...args] = positionals;
+  if (!command || v.help) {
+    console.log(HELP);
+    return command || v.help ? 0 : 1;
+  }
+  const token = v.token.toUpperCase() as Symbol;
+  if (token !== "BNB" && token !== "USDT") throw new Refusal("--token must be BNB or USDT.");
+  const count = { setup: 0, deposit: 1, status: 0, bill: 1, pay: 1, inbox: 0, check: 1, withdraw: 2, rescue: 0, sell: 1, buy: 1, live: 1, mcp: 0 }[command];
+  if (count === undefined) throw new Refusal(`Unknown command "${command}". Try --help.`);
+  if (args.length !== count) throw new Refusal(`"${command}" takes ${count} argument${count === 1 ? "" : "s"}, got ${args.length}. Try --help.`);
+  const print = (value: object) => {
+    console.log(v.json ? JSON.stringify(value, null, 2) : show(value));
+    if (!v.json && !("next" in value) && !("free" in value) && (("sent" in value && !value.sent) || ("paid" in value && !value.paid))) console.log("\nNothing was sent. Add --send to do it.");
+  };
+
+  if (command === "live") {
+    const { counter, readConfig, startAgents } = await import("./live.ts");
+    const config = readConfig(args[0]!), log = (line: string) => console.log(line);
+    const { close } = await counter(config, await startAgents(config, log), { log });
+    await new Promise((stop) => ["SIGINT", "SIGTERM"].forEach((s) => process.once(s, stop)));
+    close();
+    return 0;
+  }
+  const core = await import("./core.ts");
+  switch (command) {
+    case "setup":
+      print(await core.setup(v.send));
+      return 0;
+    case "deposit":
+      print(await core.deposit(args[0]!, token, v.send));
+      break;
+    case "status":
+      print(await core.status());
+      return 0;
+    case "bill": {
+      if (!v.for) throw new Refusal("What is the bill for? Add --for TEXT.");
+      const made = await core.bill(args[0]!, v.for, { symbol: token, ...(v.days ? { days: Number(v.days) } : {}), ...(v.number ? { number: v.number } : {}), ...(v.to ? { to: v.to } : {}), ...(v.out ? { out: v.out } : {}) });
+      print(v.json ? made : { ...made, bill: undefined, next: "Send this file to the payer, privately: it names you, the text and the price." });
+      return 0;
+    }
+    case "pay":
+      print(await core.pay(core.readJson(args[0]!), v.send, v.out));
+      break;
+    case "inbox":
+      print(await core.inbox());
+      return 0;
+    case "check": {
+      const { check } = await import("./check.ts");
+      const result = await check(core.readJson(args[0]!), process.env.QUIETBILL_RPC ? { rpc: process.env.QUIETBILL_RPC } : {});
+      console.log(v.json ? JSON.stringify(result, null, 2) : showCheck(result));
+      return result.ok ? 0 : 1;
+    }
+    case "withdraw":
+      print(await core.withdraw(args[0]!, args[1]!, token, v.send));
+      break;
+    case "rescue":
+      print(await core.rescue(v.send, v.waiting));
+      break;
+    case "sell": {
+      if (!v.for || !v.run) throw new Refusal("What do you sell? Add --for TEXT and --run COMMAND.");
+      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes) }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
+      console.log(`Selling "${v.for}" for ${args[0]} ${token} at ${shop.url}\nIt answers only on this machine. Put it behind a web server with https to sell to others.`);
+      return new Promise(() => {}); // until somebody stops it
+    }
+    case "buy": {
+      const got = await (await import("./buy.ts")).buy(args[0]!, { ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again });
+      if (v.out && "goods" in got) copyFileSync(got.goods, v.out);
+      print(v.out && "goods" in got ? { ...got, text: undefined, goods: v.out } : got);
+      return 0;
+    }
+    case "mcp":
+      await (await import("./mcp.ts")).serve();
+      return 0;
+  }
+  return 0;
+}
+
+try {
+  process.exit(await main(process.argv.slice(2))); // the prover leaves worker threads behind, so exit has to be explicit
+} catch (e) {
+  const known = e instanceof Refusal || (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");
+  console.error(known ? (e as Error).message : `Something failed: ${(e as Error).message}`);
+  if (process.env.QUIETBILL_DEBUG) console.error(e);
+  process.exit(1);
+}

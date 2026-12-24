@@ -1,0 +1,47 @@
+{
+  "type": "quietbill-receipt",
+  "version": 1,
+  "pool": {
+    "chainId": 56,
+    "poolAddress": "0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"
+  },
+  "bill": {
+    "type": "quietbill",
+    "version": 1,
+    "chainId": 56,
+    "pool": "0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed",
+    "number": "QB-LXRQET",
+    "text": "One translation into German",
+    "price": "0.004 BNB",
+    "payee": "0x6413b439AD835eEC4FFd4A4f08a90c94D168E051",
+    "token": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+    "amount": "4000000000000000",
+    "issuedAt": 1797989108,
+    "expiresAt": 1797990908,
+    "request": {
+      "paymentId": "0x09e5364a6cf03a75d524ae976b697fbe8d0460aeb418c3efb1e525a5a17f3d33",
+      "noteAddressHashes": [
+        "0x1dbf1a65da9d1d1d451223cd6e7f1ea0ca22add9ad20640aac17e52331e63b3d",
+        "0x15d1916fe2ad1291c23df1536fd9e3e44c789a7b0721c6a28688bd2671cf0374",
+        "0x304c1197ad693da4015b5e2c7319c0e567761cd4f7400e10c917152c88934c1f",
+        "0x19e819aea8abbefa361ac9d439d9e893302d7e022750e20a3d4680785c52f16b",
+        "0x16f2462ef697a6f3bc5d4a1de196e8f3dfbbb0d1618cd61c879501b37a4d414d"
+      ],
+      "tag": "0x1b1cb967633272cb49f1b4a66d86445c3b5d1162d13a0ee4fdfe9bf43c39fec0",
+      "paymentPubKey": "0x5e13fc9643dee9d0e7085cbc34d724f0d355159199a9398394e4848ccf736b7a"
+    },
+    "signature": "0xb2c0639515397685c555c24cb87b24c64e0708f77d070eaaba3e3406cb6115ee16a7a31c95622fb8bad5ae81e5d09c5aa587cae7d4b0009c260e8bd5c94f05431b"
+  },
+  "payer": "0x2A664736663f8695862f9A94b042A90b601055C4",
+  "notes": [
+    {
+      "commitment": "0x1dcb340eaa2bafecc3ea8cbfd96f8a08c99cd1a5b6159f7e6ccdc12f6b66a448",
+      "noteAddressHash": "0x1dbf1a65da9d1d1d451223cd6e7f1ea0ca22add9ad20640aac17e52331e63b3d",
+      "value": "4000000000000000",
+      "tokenId": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+      "label": "0x19ee9158e204efa67331f378a16ff5ad0157f1398302dcf31fd1cb11cb30ec37"
+    }
+  ],
+  "transaction": "0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98",
+  "signature": "0xc62182aa0a509943816f4070b93ab6c2e599908a09dd3571891c7c4ff691d6411703538684ea29fbc684cfca8512b3a822649112bd0a35f1ac40443369c955b01c"
+}

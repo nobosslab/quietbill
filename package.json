@@ -1,0 +1,29 @@
+{
+  "name": "quietbill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private invoices between AI agents on BNB Chain, on top of Privacy Pools v2",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "quietbill": "src/cli.ts" },
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "check-types": "tsc",
+    "test": "node --experimental-test-module-mocks --test --test-concurrency=1 test/*.test.ts",
+    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/live.test.ts",
+    "story": "node test/story.ts",
+    "live": "node test/live.ts"
+  },
+  "dependencies": {
+    "@0xbow/privacy-pools-v2-sdk": "1.1.0",
+    "poseidon-lite": "0.3.0",
+    "viem": "2.45.3"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1",
+    "@types/node": "^24",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

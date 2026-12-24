@@ -1,0 +1,16 @@
+{
+  "real": false,
+  "port": 8404,
+  "origins": ["https://nobosslab.com"],
+  "addressHeader": "x-real-ip",
+  "buyer": "../quietbill-live/buyer",
+  "seller": "../quietbill-live/seller",
+  "folder": "../quietbill-live/counter",
+  "price": "0.00002",
+  "fee": "0.0001",
+  "perDay": 12,
+  "total": 260,
+  "queue": 3,
+  "text": 200,
+  "perAddress": 2
+}
