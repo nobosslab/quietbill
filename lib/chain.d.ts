@@ -1,8 +1,8 @@
 import type { Address } from "viem";
 export declare const CHAIN_ID = 56;
 export declare const RPC = "https://bsc-rpc.publicnode.com";
-/** Since December 2026 RPC refuses questions about transactions older than about a day. So this one, BNB Chain's own, is asked first about
- *  older payments, and about others when RPC refuses. */
+/** Since December 2026 RPC refuses questions about transactions older than an hour or two. So this one, BNB Chain's own, is asked first about
+ *  transactions, and about everything single when RPC refuses. */
 export declare const RPC_OLD = "https://bsc-dataseed.bnbchain.org";
 export declare const EXPLORER = "https://bscscan.com/tx/";
 export declare const POOL: Address;

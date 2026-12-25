@@ -180,11 +180,10 @@ export async function check(file: unknown, options: { rpc?: string; transport?: 
   if (landed) {
     try {
       const ask = (url: string) => createPublicClient({ transport: http(url, { timeout: 15_000, retryCount: 1 }) }).getTransactionReceipt({ hash: r.transaction });
-      // Public nodes forget old transactions, and some then answer "none" instead of an error. That is no proof against a receipt. So RPC_OLD has
-      // the last word, and for a payment of some hours ago it is asked first: a refusal by the other one would stand in red in the browser.
-      const old = Date.now() / 1000 - Number(last) > 6 * 3600;
+      // Public nodes forget old transactions, and some then answer "none" instead of an error. That is no proof against a receipt. So RPC_OLD is
+      // asked first and has the last word. RPC helps when that one is away or a block behind, but refuses what is older than an hour or two.
       const tx = await (options.rpc || options.transport ? client.getTransactionReceipt({ hash: r.transaction })
-        : old ? ask(RPC_OLD).catch((e) => ask(RPC).catch(() => { throw e; })) : ask(RPC).catch(() => ask(RPC_OLD)));
+        : ask(RPC_OLD).catch((e) => ask(RPC).catch(() => { throw e; })));
       const logs = parseEventLogs({
         abi: POOL_ABI,
         logs: tx.logs.filter((l) => isAddressEqual(l.address, POOL)),
