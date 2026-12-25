@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   APP_IDENTIFIER, CryptoService, DEFAULT_CIRCUIT_MANIFEST, EncryptedStorageService, FileStorageService, HTTPClient, HttpASPDataProvider,
-  KeystoreManager, NoteComputationService, PaymentRequestService, PaymentRequestStorageAdapter, PoolSessionBuilder, PoseidonHashService,
+  KeystoreManager, LiFiSwapQuoteProvider, NoteComputationService, PaymentRequestService, PaymentRequestStorageAdapter, PoolSessionBuilder, PoseidonHashService,
   RelayerChainDetailsSchema, RelayerInteractor, AddressSchema, relayerInfoFromDetails,
 } from "@0xbow/privacy-pools-v2-sdk";
 import type { EvmPoolSession, Hash, ICircuitArtifacts, ILogger, LeafCacheSeed, RelayerInfo } from "@0xbow/privacy-pools-v2-sdk";
@@ -225,6 +225,9 @@ export async function openSession(wallet: Awaited<ReturnType<typeof openWallet>>
     .withCircuitArtifacts(new Circuits())
     .withStorageService(wallet.storage)
     .withPaymentRequestService(wallet.requests)
+    // Only asked by "withdraw --as": it learns the address, the amount and the time, and sees the internet address like the others. It goes by the name of
+    // the SDK: still in November 2026 LI.FI wrote the name into the chain, and one of our own would mark every withdrawal made with Quiet Bill.
+    .withSwapQuoteProvider(new LiFiSwapQuoteProvider({}, { fetch: (at, how) => fetch(at, { ...how, signal: AbortSignal.timeout(30_000) }) }))
     .withYieldDeployment({
       ppRouter: YIELD_ROUTER, zap: YIELD_ZAP, ppUSDC: TOKENS.USDT.id, ppUSDCDecimals: 18, underlying: USDT, underlyingDecimals: 18, underlyingSymbol: "USDT",
     })

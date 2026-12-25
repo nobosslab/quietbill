@@ -55,10 +55,13 @@ const money = (usdt: number) => parseUnits(String(usdt), 18), number = (n: bigin
 const FINE = 10_000n;
 export const NOBODY = "Nobody trades this token for USDT or BNB on PancakeSwap.";
 /** The most that any of the routes gives for `amount`, and which one. 0 when there is none. */
-async function best(chain: Node, token: Address, buy: boolean, amount: bigint, blockNumber?: bigint) {
+async function best(chain: Pick<Node, "multicall">, token: Address, buy: boolean, amount: bigint, blockNumber?: bigint) {
   const all = routes(token), got = (await chain.multicall({ blockNumber, allowFailure: true, contracts: all.map((r) => r.quote(buy, amount)) as never[] })) as { status: string; result?: unknown }[];
   return got.map((g, i) => ({ via: all[i]!.via, out: g.status === "success" ? all[i]!.out(g.result) : 0n })).reduce((a, b) => (b.out > a.out ? b : a));
 }
+
+/** What PancakeSwap would give right now for so much BNB in USDT, or for USDT in BNB. 0 when it does not answer. */
+export const exchanged = async (chain: Pick<Node, "multicall">, toBnb: boolean, amount: bigint) => (await best(chain, WBNB, toBnb, amount)).out;
 
 /** Looks before anybody pays: the token as the seller wants it named, or why there would be nothing to sell. */
 export async function asked(text: string, chain: Node = node()): Promise<{ text: string } | { error: string }> {

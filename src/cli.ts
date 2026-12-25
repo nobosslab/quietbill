@@ -18,8 +18,10 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         check a bill and show the fee; --send pays it and writes the receipt
   inbox                                 which of your bills are paid
   check FILE [--json]                   check a receipt; needs no wallet
-  withdraw AMOUNT ADDRESS [--token T] [--send]
-                                        take money out of the pool to any address
+  withdraw AMOUNT ADDRESS [--token T] [--as T] [--send]
+                                        take money out of the pool to any address; with --as USDT what was paid
+                                        in BNB arrives as USDT, or the other way round: then the fee comes out of
+                                        AMOUNT, and LI.FI is asked for the price, also without --send
   rescue [--waiting] [--send]           take back, in public, deposits that the pool refused;
                                         with --waiting also those it has not decided on
   sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token T] [--type T] [--url U]
@@ -73,7 +75,7 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
-      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" },
+      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, as: { type: "string" }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" },
     },
   });
   const [command, ...args] = positionals;
@@ -83,8 +85,11 @@ async function main(argv: string[]): Promise<number> {
   }
   const token = v.token.toUpperCase() as Symbol;
   if (token !== "BNB" && token !== "USDT") throw new Refusal("--token must be BNB or USDT.");
+  const as = v.as?.toUpperCase() as Symbol | undefined;
+  if (as !== undefined && as !== "BNB" && as !== "USDT") throw new Refusal("--as must be BNB or USDT.");
   const count = { setup: 0, deposit: 1, status: 0, bill: 1, pay: 1, inbox: 0, check: 1, withdraw: 2, rescue: 0, sell: 1, buy: 1, live: 1, mcp: 0 }[command];
   if (count === undefined) throw new Refusal(`Unknown command "${command}". Try --help.`);
+  if (as && command !== "withdraw") throw new Refusal(`--as is for "withdraw" only.`);
   if (args.length !== count) throw new Refusal(`"${command}" takes ${count} argument${count === 1 ? "" : "s"}, got ${args.length}. Try --help.`);
   const print = (value: object) => {
     console.log(v.json ? JSON.stringify(value, null, 2) : show(value));
@@ -129,7 +134,7 @@ async function main(argv: string[]): Promise<number> {
       return result.ok ? 0 : 1;
     }
     case "withdraw":
-      print(await core.withdraw(args[0]!, args[1]!, token, v.send));
+      print(await (as ? core.withdrawAs(args[0]!, args[1]!, token, as, v.send) : core.withdraw(args[0]!, args[1]!, token, v.send)));
       break;
     case "rescue":
       print(await core.rescue(v.send, v.waiting));

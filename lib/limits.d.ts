@@ -68,7 +68,7 @@ export declare function fewest<N extends Spendable>(all: N[], amount: bigint, fe
     most: bigint;
 };
 /** For a withdrawal. Nobody gets to see a label there, so any deposit will do. */
-export declare function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): N[];
+export declare function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint | undefined, payNotes: boolean): N[];
 /** What is known about a label, seen from the seller who is to be paid now. */
 export interface Seen {
     /** This seller has been paid from it before. */

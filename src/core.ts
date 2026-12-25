@@ -1,7 +1,7 @@
 // What an agent can do. Every function returns plain data; the command line and the MCP server only print it.
 import { randomInt } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { createWalletClient, formatUnits, getAddress, http, isAddress, isAddressEqual, parseAbi, parseAbiItem, parseEventLogs, parseUnits, toHex } from "viem";
+import { createWalletClient, formatUnits, getAddress, http, isAddress, isAddressEqual, parseAbi, parseAbiItem, parseEventLogs, parseUnits, toHex, zeroAddress } from "viem";
 import type { Address, Hex, PrivateKeyAccount } from "viem";
 import { DEPOSIT_RATE_HEADROOM_PPM } from "@0xbow/privacy-pools-v2-sdk";
 import type { Note, PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
@@ -14,6 +14,7 @@ import { coverOf, seenBy, seenInWords, timeInWords, told } from "./cover.ts";
 import type { Cover, Listed, Mine } from "./cover.ts";
 import { checkLimits, pickFor, pickNotes, rulesOf, split } from "./limits.ts";
 import type { Entry, Limits } from "./limits.ts";
+import { exchanged } from "./market.ts";
 import { asp, chainClient, Circuits, openSession, openWallet, relayer, relayers, settings } from "./pool.ts";
 import type { Wallet } from "./pool.ts";
 import { dropOldQuotes, paidQuotes, requestOf } from "./quotes.ts";
@@ -33,6 +34,7 @@ const PAID_ABI = parseAbi([
   "event Transacted(uint256[] outputCommitments, uint256[] nullifierHashes, address indexed asset, uint256 withdrawnValue, address indexed caller)",
   "event Relayed(address indexed asset, address indexed recipient, uint256 recipientAmount, address indexed feeRecipient, uint256 fee, uint256 gasFunding)",
   "event WithdrawnToUnderlying(address indexed asset, address indexed underlying, address indexed recipient, uint256 sharesOut, uint256 underlyingToRecipient, address feeRecipient, uint256 feeShares, uint256 underlyingFee, uint256 gasFunding)",
+  "event LiFiGenericSwapCompleted(bytes32 indexed transactionId, string integrator, string referrer, address receiver, address fromAssetId, address toAssetId, uint256 fromAmount, uint256 toAmount)",
 ]);
 const NOTE_EVENT = parseAbiItem("event Note(bytes32 indexed hint, bytes data)");
 const DEPOSIT_EVENT = parseAbiItem("event Deposited(uint256 outputCommitment, address indexed asset, uint256 depositedValue, address indexed caller)");
@@ -580,6 +582,8 @@ async function finish(account: PrivateKeyAccount, b: Bill, entry: Entry, said: H
 
 // ---- withdraw ----
 
+const EQUAL_SUMS = "Taking out exactly the sum of a bill makes it easy to guess.";
+
 export const withdraw = (amountText: string, to: string, symbol: Symbol, send: boolean) =>
   store.locked(async () => {
     const value = parseAmount(amountText);
@@ -611,7 +615,7 @@ export const withdraw = (amountText: string, to: string, symbol: Symbol, send: b
       withdraw: `${amountText} ${symbol}`,
       to,
       relayerFee: `${formatUnits(fee, 18)} ${symbol}`,
-      public: "Everybody sees the amount and the address, but not that it was you. Taking out exactly the sum of a bill makes it easy to guess.",
+      public: `Everybody sees the amount and the address, but not that it was you. ${EQUAL_SUMS}`,
       privacy: timeInWords(cover, symbol),
     };
     if (!send) return { sent: false, ...shown };
@@ -642,6 +646,74 @@ export const withdraw = (amountText: string, to: string, symbol: Symbol, send: b
     store.savePayment({ ...entry, state: "done", transaction });
     return { sent: true, ...shown, transaction: EXPLORER + transaction };
   });
+
+/** Out of the pool and into the other coin, in one transaction. The address that gets it needs no BNB for that. The amount is what leaves the pool:
+ *  the relayer's fee and the exchange come out of it. The proof names the address and the least that must arrive there: the pool's swap contract
+ *  sees to both, or nothing leaves the pool. */
+export const withdrawAs = (amountText: string, to: string, symbol: Symbol, as: Symbol, send: boolean) =>
+  store.locked(async () => {
+    if (as === symbol) throw new Refusal(`The money is ${symbol} already. Leave --as out.`);
+    const value = parseAmount(amountText);
+    if (!isAddress(to)) throw new Refusal(`${to} is not an address.`);
+    const account = store.account(), ledger = store.payments(), limits = store.limits();
+    const ask = { id: `withdraw:${Date.now()}`, to, symbol, amount: value, fee: 0n };
+    checkLimits(limits, ledger, ask, now(), account.address);
+    const amount = await inPool(symbol, value), token = TOKENS[symbol].id;
+
+    const s = await session(account);
+    await mustBeRegistered(s);
+    const [list] = await Promise.all([listed(), discover(s)]);
+    const { active } = await spendable(s, symbol), cover = coverOf(list, await mineOf(s, account), token);
+    if (!isAddressEqual(to, account.address)) mustHaveCover(limits, cover, symbol);
+    const notes = pickNotes(active, amount, undefined, false);
+    await new Circuits().ready(`transact_${notes.length}x${new Set(notes.map((n) => n.label)).size}`);
+    const via = await relayer(), outputToken = as === "BNB" ? TOKENS.BNB.id : USDT;
+    // The route "fly" gives a transaction less time than the proof takes, says the SDK. No slippage of our own: it can be seen on the chain, and all others have the SDK's.
+    const quote = await s.prepareSwapQuote({ relayerInfo: via, amount: toHex(amount), tokenId: token, outputToken, recipientAddress: to, denyExchanges: ["fly"] })
+      .catch((e: Error) => { throw new Refusal(`No exchange can be had for this now, nothing was sent. ${e.message}`); });
+    const fee = await worth(symbol, BigInt(quote.feeAmount));
+    checkLimits(limits, ledger, { ...ask, amount: value - fee, fee }, now(), account.address);
+    const coins = (v: bigint) => `${formatUnits(v, 18)} ${as}`;
+    // LI.FI alone names the price and the least that must arrive, so somebody else is asked too. Its own fee, the route and the time cost about 1%.
+    const least = BigInt(quote.minOutputAmount), fair = await exchanged(chain, as === "BNB", await worth(symbol, BigInt(quote.netAmount)));
+    if (fair === 0n) throw new Refusal("PancakeSwap does not say what this is worth, so the price of LI.FI cannot be checked. Nothing was sent. Try again later.");
+    if (least * 100n < fair * 97n) throw new Refusal(`LI.FI promises only ${coins(least)}, PancakeSwap would give ${coins(fair)}. Nothing was sent.`);
+    const shown = {
+      withdraw: `${amountText} ${symbol}`,
+      to,
+      arrives: `about ${coins(BigInt(quote.estimatedOutput))}, at least ${coins(least)}`,
+      relayerFee: `${formatUnits(fee, 18)} ${symbol}, out of the amount`,
+      public: `Everybody sees the amount, the exchange and the address, but not that it was you. ${EQUAL_SUMS} Few people take money out this way, so it stands out more than without --as. LI.FI has been asked for the price: it knows the address and the amount.`,
+      privacy: timeInWords(cover, symbol),
+    };
+    if (!send) return { sent: false, ...shown };
+
+    const entry: Entry = { ...ask, kind: "withdraw", state: "started", amount: (value - fee).toString(), fee: fee.toString(), at: now(), inputs: notes.map((n) => n.commitment), outputs: [] };
+    store.savePayment(entry);
+    let transaction: Hex | undefined;
+    try {
+      const r = await s.relayWithdrawAndSwap({
+        inputCommitments: entry.inputs, amount: quote.netAmount, tokenId: token, recipientAddress: to, outputToken, minOutputAmount: quote.minOutputAmount,
+        swapCalldata: quote.swapCalldata, selectedQuote: quote.selectedQuote, swapTarget: quote.swapTarget, approvalAddress: quote.approvalAddress, dustRecipient: quote.dustRecipient,
+      });
+      transaction = r.txHash;
+      if (!r.status) throw new Refusal(`The withdrawal failed on the chain: ${EXPLORER}${transaction}`);
+      const got = await swapped(transaction, to, as, quote);
+      if (got < least) throw new Refusal("The relayer named a transaction that does not bring this exchange to this address.");
+      await discover(s);
+      store.savePayment({ ...entry, state: "done", transaction });
+      return { sent: true, ...shown, arrives: undefined, arrived: coins(got), transaction: EXPLORER + transaction };
+    } catch (e) {
+      throw new Refusal(`The withdrawal did not finish${transaction ? `, transaction ${EXPLORER}${transaction}` : ""}. Look at "status" and at the balance of ${to} before you try again. ${(e as Error).message}`);
+    }
+  });
+/** What the exchange of this quote paid to this address in this transaction. LI.FI's contract writes it down with the number of the quote. So other
+ *  money that comes or goes there at the same moment does not matter, and an older exchange is not taken for this one. */
+async function swapped(hash: Hex, to: Address, as: Symbol, quote: { swapTarget: Address; swapCalldata: Hex }) {
+  const { logs } = await chain.waitForTransactionReceipt({ hash }), coin = as === "BNB" ? zeroAddress : USDT;
+  const done = parseEventLogs({ abi: PAID_ABI, eventName: "LiFiGenericSwapCompleted", logs: logs.filter((l) => isAddressEqual(l.address, quote.swapTarget)) });
+  return done.find(({ args: a }) => isAddressEqual(a.receiver, to) && isAddressEqual(a.toAssetId, coin) && quote.swapCalldata.toLowerCase().includes(a.transactionId.slice(2)))?.args.toAmount ?? 0n;
+}
 
 /** Whether this transaction paid something out of the pool to this address. */
 async function withdrawn(hash: Hex, to: Hex) {

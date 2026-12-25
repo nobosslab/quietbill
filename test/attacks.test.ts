@@ -1,16 +1,16 @@
 // Attacks a reviewer found on December 22, 2026, each tried again on the real code. No network, a few seconds.
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { toHex } from "viem";
+import { formatUnits, parseUnits, toHex } from "viem";
 import type { Hex } from "viem";
 import { receiptTypedData } from "../src/bill.ts";
 import { check } from "../src/check.ts";
 import { RPC, RPC_OLD } from "../src/chain.ts";
-import { CHAIN_ID, commitmentOf, core, E15, hash, home, land, ledger, makeBill, me, note, outputsOf, POOL, reset, TOKENS, w } from "./fake.ts";
+import { CHAIN_ID, commitmentOf, core, E15, hash, home, land, landSwap, ledger, makeBill, me, note, outputsOf, POOL, reset, TOKENS, w } from "./fake.ts";
 
 beforeEach(reset);
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -118,6 +118,92 @@ test("a withdrawal is only done when its transaction pays the address", async ()
   w.notes = [note(20n * E15, 1)];
   w.relayWithdraw = async () => ({ status: true, txHash: hash(99), logs: [] });
   await assert.rejects(core.withdraw("0.005", "0x000000000000000000000000000000000000bEEF", "BNB", true), /does not pay this address/);
+});
+
+const FRESH = "0x000000000000000000000000000000000000bEEF", OTHER = "0x000000000000000000000000000000000000dEaD";
+test("withdraw --as is only done when this very exchange paid the address, whatever else happens there", async () => {
+  w.notes = [note(20n * E15, 1)];
+  const out = () => core.withdrawAs("0.005", FRESH, "BNB", "USDT", true);
+  w.relaySwap = async (p: any) => landSwap(hash(50), p);
+  const done: any = await out(), { transaction, state, amount, fee } = ledger()[0], [first] = w.swaps;
+  assert.deepEqual([state, transaction, BigInt(amount) + BigInt(fee), fee], ["done", hash(50), 5n * E15, "100000000000000"]);
+  assert.equal(done.arrived, `${formatUnits(BigInt(first.minOutputAmount) + 7n, 18)} USDT`);
+  assert.equal(first.slippage, undefined, "anybody can read it on the chain, so it must not be one of our own");
+  const lies: [string, (p: any) => any][] = [
+    ["a transaction that pays nobody", () => ({ status: true, txHash: hash(51), logs: [] })],
+    ["the exchange before this one, to the same address", () => ({ status: true, txHash: hash(50), logs: [] })],
+    ["to somebody else", (p) => landSwap(hash(52), p, { receiver: OTHER })],
+    ["in a coin that is worth nothing", (p) => landSwap(hash(53), p, { toAssetId: OTHER })],
+    ["less than the proof asks for", (p) => landSwap(hash(54), p, { toAmount: BigInt(p.minOutputAmount) - 1n })],
+    ["one that failed", (p) => ({ ...landSwap(hash(55), p), status: false })],
+    ["no answer at all", () => { throw new Error("timeout"); }],
+  ];
+  for (const [what, lie] of lies) {
+    reset();
+    if (what.includes("before")) landSwap(hash(50), first);
+    w.notes = [note(20n * E15, 1)];
+    w.relaySwap = async (p: any) => lie(p);
+    await assert.rejects(out(), /did not finish.* before you try again/, what);
+    assert.deepEqual(ledger().map((e: any) => [e.state, BigInt(e.amount) + BigInt(e.fee)]), [["started", 5n * E15]], what);
+  }
+});
+
+test("withdraw --as takes no price that is worse than the open market, nor one that cannot be checked", async () => {
+  w.notes = [note(20n * E15, 1)];
+  w.relaySwap = async () => assert.fail("sent");
+  const out = (send = true): Promise<any> => core.withdrawAs("0.005", FRESH, "BNB", "USDT", send);
+  w.lie = { minOutputAmount: "0x1" }; // with a good price next to it
+  await assert.rejects(out(), /promises only 0\.000000000000000001 USDT, PancakeSwap would give 2\.94 USDT\. Nothing was sent/);
+  w.lie = {};
+  w.price = 620n; // LI.FI still says 600
+  await assert.rejects(out(), /Nothing was sent/);
+  w.price = 0n;
+  await assert.rejects(out(), /cannot be checked\. Nothing was sent/);
+  w.price = 600n;
+  w.lie = { feeAmount: String(2n * E15) };
+  await assert.rejects(out(), /asks for 0\.002 BNB, the owner's limit for a fee is 0\.001 BNB/);
+  w.lie = {};
+  const plan = await out(false);
+  assert.deepEqual([plan.sent, plan.arrives, plan.relayerFee], [false, "about 2.9253 USDT, at least 2.9106735 USDT", "0.0001 BNB, out of the amount"]);
+  assert.match(plan.public, /exactly the sum of a bill.*LI\.FI/s);
+  assert.deepEqual(ledger(), []);
+});
+
+test("USDT leaves the pool as shares, and withdraw --as counts what they are worth", async () => {
+  w.rate = 1.25;
+  w.notes = [{ ...note(parseUnits("9", 18), 1), tokenId: TOKENS.USDT.id }];
+  w.relaySwap = async (p: any) => landSwap(hash(60), p);
+  const done: any = await core.withdrawAs("5", FRESH, "USDT", "BNB", true), [asked] = w.swaps;
+  assert.deepEqual([asked.tokenId, BigInt(asked.amount), asked.outputToken], [TOKENS.USDT.id, parseUnits("4", 18) + 1n, TOKENS.BNB.id]);
+  assert.equal(done.relayerFee, "0.000125 USDT, out of the amount");
+  assert.match(done.arrived, /^0\.0082\d+ BNB$/);
+  assert.equal(BigInt(ledger()[0].amount) + BigInt(ledger()[0].fee), parseUnits("5", 18));
+  w.lie = { minOutputAmount: toHex(parseUnits("0.0066", 18)) }; // fair if a share were worth one USDT
+  await assert.rejects(core.withdrawAs("5", FRESH, "USDT", "BNB", true), /PancakeSwap would give 0\.0083/);
+});
+
+test("withdraw --as keeps the owner's limits, and nobody hears of a withdrawal that they forbid", async () => {
+  w.notes = [note(8n * E15, 1)];
+  w.relaySwap = async (p: any) => landSwap(hash(70 + w.swaps.length), p);
+  const out = (amount: string, to = FRESH, token: any = "BNB", as: any = "USDT") => core.withdrawAs(amount, to, token, as, true);
+  await assert.rejects(out("0.009"), (e: Error) => /: 0\.009 needed, 0\.008 can be spent/.test(e.message));
+  await assert.rejects(out("0.011"), /above the owner's limit for one payment/);
+  await assert.rejects(out("0.001", FRESH, "BNB", "BNB"), /is BNB already/);
+  await assert.rejects(out("0.001", "0x1234"), /not an address/);
+  assert.equal(w.swaps.length, 0, "LI.FI was not asked");
+  // The whole note can go, because the fee comes out of it. Three at once, and the limit for a day is 0.02 BNB.
+  const three = await Promise.allSettled([out("0.008"), out("0.008"), out("0.008")]);
+  assert.deepEqual(three.map((r) => r.status), ["fulfilled", "fulfilled", "rejected"]);
+  assert.match(String((three[2] as PromiseRejectedResult).reason), /With 0\.016 BNB spent in the last 24 hours/);
+  assert.deepEqual([w.swaps.length, ledger().length], [2, 2]);
+});
+
+test("--as is refused where it would be ignored", () => {
+  for (const [args, says] of [[["deposit", "0.02"], /--as is for "withdraw" only/], [["pay", "bill.json"], /--as is for "withdraw" only/], [["withdraw", "0.02", FRESH], /--as must be BNB or USDT/]] as const) {
+    const as = args[0] === "withdraw" ? "EUR" : "usdt", { status, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "../src/cli.ts"), ...args, "--as", as, "--send"], { env: { PATH: process.env.PATH, QUIETBILL_HOME: join(home, "nobody") }, encoding: "utf8" });
+    assert.equal(status, 1);
+    assert.match(stderr, says);
+  }
 });
 
 async function receipt(bill: any, tx: Hex) {

@@ -197,6 +197,28 @@ export declare const withdraw: (amountText: string, to: string, symbol: Symbol, 
     privacy: string;
     sent: boolean;
 }>;
+/** Out of the pool and into the other coin, in one transaction. The address that gets it needs no BNB for that. The amount is what leaves the pool:
+ *  the relayer's fee and the exchange come out of it. The proof names the address and the least that must arrive there: the pool's swap contract
+ *  sees to both, or nothing leaves the pool. */
+export declare const withdrawAs: (amountText: string, to: string, symbol: Symbol, as: Symbol, send: boolean) => Promise<{
+    withdraw: string;
+    to: `0x${string}`;
+    arrives: string;
+    relayerFee: string;
+    public: string;
+    privacy: string;
+    sent: boolean;
+} | {
+    arrives: undefined;
+    arrived: string;
+    transaction: string;
+    withdraw: string;
+    to: `0x${string}`;
+    relayerFee: string;
+    public: string;
+    privacy: string;
+    sent: boolean;
+}>;
 /** For money the pool's screening refused, or keeps waiting. The contract pays it only to the note's owner, so no limit applies. */
 export declare const rescue: (send: boolean, waiting?: boolean) => Promise<{
     shares?: string | undefined;

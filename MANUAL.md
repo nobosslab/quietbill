@@ -17,7 +17,7 @@ Needs Node 24 or newer. `npm install -g github:nobosslab/quietbill` brings the c
 | `pay FILE [--send] [--link]` | checks the bill, shows the fee and what others could guess; `--send` pays |
 | `inbox` | which of my bills are paid |
 | `check FILE` | checks a receipt |
-| `withdraw AMOUNT ADDRESS [--token USDT] [--send]` | takes money out to any address, through the relayer |
+| `withdraw AMOUNT ADDRESS [--token USDT] [--as USDT\|BNB] [--send]` | takes money out to any address, through the relayer. Its fee comes on top. With `--as USDT` BNB arrives as USDT, with `--token USDT --as BNB` the other way round, in one transaction. Then the fee comes out of AMOUNT, and about 0.3% arrives in the old coin. LI.FI finds the exchange, takes 0.25% and learns the address, the amount, the time and your internet address, also without `--send`. We have nothing to do with LI.FI, and [its terms](https://li.fi/legal/terms-and-conditions) exclude US citizens, everybody in the USA and people under sanctions. If LI.FI promises over 3% less than PancakeSwap would give, nothing is sent. Only BNB to USDT has run with real money |
 | `rescue [--waiting] [--send]` | takes back, in public, deposits the pool refused, with `--waiting` also undecided ones |
 | `live FILE` | [a counter for a web page](#a-counter-of-your-own) |
 | `mcp` | status, bill, pay, buy, inbox and check as MCP tools; `pay` needs `confirm: true`, `buy` needs `max` |
@@ -39,11 +39,11 @@ The first proof downloads its circuit (about 20 MB for a payment) and compares i
 export QUIETBILL_PROXY=http://127.0.0.1:9080     # a proxy that knows CONNECT
 ```
 
-Then the command and the MCP server send everything through it: to the seller, the relayer, the screening service, the chain node and the server with the circuit files. The proxy looks up the names too. Only addresses on this machine go directly. When the proxy is gone, nothing goes out: a [test](test/proxy.test.ts) watches every connection of the process. We have tried it with a plain proxy and the real servers.
+Then the command and the MCP server send everything through it: to the seller, the relayer, the screening service, the chain node, LI.FI and the server with the circuit files. The proxy looks up the names too. Only addresses on this machine go directly. When the proxy is gone, nothing goes out: a [test](test/proxy.test.ts) watches every connection of the process. We have tried it with a plain proxy and the real servers.
 
 Without `QUIETBILL_RPC` the chain node is a free public one, and BNB Chain's own answers single questions when that one refuses.
 
-**Tor works badly for payments.** On December 25, 2026 we asked every server through 40 ways out of Tor. Sellers, screening, chain nodes and circuit files answered. The relayer runs at Google, which refused 36 of the 40. Then the command says so before anything is sent. If you want to try: give `torrc` several lines `HTTPTunnelPort 9080`, `HTTPTunnelPort 9081` and so on, each has a way out of its own, and go through the ports. We have not bought anything that way.
+**Tor works badly for payments.** The relayer runs at Google, which refused 36 of 40 ways out of Tor on December 25, 2026. Then the command says so before anything is sent. If you want to try: give `torrc` several lines `HTTPTunnelPort 9080`, `HTTPTunnelPort 9081` and so on, each has a way out of its own. We have not bought anything that way.
 
 The seller still sees when you ask, and requests from one deposit still share its label. In a program of your own set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` before Node starts, `quietbill()` says so when they are missing.
 
@@ -108,8 +108,8 @@ Tested with version 2.35.0. Types come with the package. Goods arrive whole, up 
 
 ## The tests
 
-`npm run test:offline` plays 141 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
+`npm run test:offline` plays 146 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
 
-`npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours.
+`npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours. `withdraw --as` is only in the offline tests: LI.FI knows prices of the real chain, not of a copy.
 
 `npm run story` shows one purchase between two agents on such a copy, step by step. `npm run lib` writes `lib/`, plain JavaScript for whoever installs the package, and a test compares it with `src/`.

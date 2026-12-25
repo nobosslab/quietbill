@@ -15,14 +15,14 @@ globalThis.setTimeout = ((f: () => void, ms?: number, ...a: unknown[]) => wait(f
 export const home = mkdtempSync(join(tmpdir(), "quietbill-"));
 process.env.QUIETBILL_HOME = home;
 export const payee = privateKeyToAccount(generatePrivateKey());
-const { POOL, TOKENS, CHAIN_ID } = await import(P + "chain.ts");
+const { POOL, TOKENS, CHAIN_ID, USDT } = await import(P + "chain.ts");
 const { commitmentOf } = await import(P + "check.ts");
 const { billTypedData } = await import(P + "bill.ts");
 const { split } = await import(P + "limits.ts");
-export { POOL, TOKENS, CHAIN_ID, commitmentOf };
+export { POOL, TOKENS, CHAIN_ID, USDT, commitmentOf };
 /** The state of the pretend world. A test changes it to attack. */
 let seq = 1;
-export const w: any = { commitments: new Map<bigint, bigint>(), txs: new Map<string, any>(), noteEvents: [], notes: [], scans: [], ahead: 0, rate: 1, fees: [], quotes: 0, onDiscover: () => {}, relay: null, deposits: undefined, ragequits: [], logs: [], /** So many blocks is the server behind that is asked for events. */ behind: 0 };
+export const w: any = { commitments: new Map<bigint, bigint>(), txs: new Map<string, any>(), noteEvents: [], notes: [], scans: [], ahead: 0, rate: 1, fees: [], quotes: 0, onDiscover: () => {}, relay: null, deposits: undefined, ragequits: [], logs: [], swaps: [], relaySwap: null, /** What a false LI.FI or relayer says instead. */ lie: {}, /** USDT for a BNB on PancakeSwap, 0n: no answer. */ price: 600n, /** So many blocks is the server behind that is asked for events. */ behind: 0 };
 /** The pool's public list: what a test says in w.deposits, otherwise every note of ours came in by a deposit of its own. */
 const list = () => w.deposits ?? w.notes.map((n: any) => deposit(me.address, 1, n));
 export const deposit = (by: string, block: number, n: any = note(20n * E15, 0)) => ({ depositAddress: by, asset: n.tokenId, outputCommitment: n.commitment, blockNumber: toHex(block), logIndex: 0 });
@@ -37,6 +37,22 @@ export function land(tx: Hex, outs: bigint[], tag: Hex, at = Math.floor(Date.now
     { address: POOL, topics: encodeEventTopics({ abi: ABI, eventName: "Transacted", args: { asset: "0x0000000000000000000000000000000000000000", caller } as any }), data: encodeAbiParameters([{ type: "uint256[]" }, { type: "uint256[]" }, { type: "uint256" }], [outs, [1n], 0n]) },
   ]);
   w.noteEvents.push({ hint: tag, txHash: tx, blockNumber: "0x1" });
+}
+const LIFI = "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE", BNB = "0x0000000000000000000000000000000000000000";
+const SWAPPED = parseAbi(["event LiFiGenericSwapCompleted(bytes32 indexed transactionId, string integrator, string referrer, address receiver, address fromAssetId, address toAssetId, uint256 fromAmount, uint256 toAmount)"]);
+const exchanged = (toBnb: boolean, amount: bigint) => (toBnb ? amount / 600n : amount * 600n);
+/** What the relayer and LI.FI answer to "withdraw --as". The number of the quote stands in the calldata, where the real one has it. */
+const swapQuote = (p: any) => {
+  const fee = 10n ** 14n, net = BigInt(p.amount) - fee, toBnb = p.outputToken !== USDT, out = (exchanged(toBnb, toBnb ? (net * BigInt(Math.round(w.rate * 1e9))) / 10n ** 9n : net) * 995n) / 1000n;
+  const q = { feeAmount: String(fee), netAmount: toHex(net), estimatedOutput: String(out), minOutputAmount: toHex((out * 995n) / 1000n), swapCalldata: `0x736eac0b${hash(5000 + seq++).slice(2)}00`, swapTarget: LIFI, approvalAddress: LIFI, dustRecipient: p.recipientAddress, selectedQuote: {}, ...w.lie };
+  w.swaps.push({ ...p, ...q });
+  return q;
+};
+/** An exchange on the chain. `p` is what relayWithdrawAndSwap got, `other` what is different about this one. */
+export function landSwap(tx: Hex, p: any, other: any = {}) {
+  const args = { transactionId: `0x${p.swapCalldata.slice(10, 74)}`, receiver: p.recipientAddress, toAssetId: p.outputToken === USDT ? USDT : BNB, toAmount: BigInt(p.minOutputAmount) + 7n, ...other };
+  w.txs.set(tx, [{ address: LIFI, topics: encodeEventTopics({ abi: SWAPPED, args: { transactionId: args.transactionId } }), data: encodeAbiParameters(SWAPPED[0].inputs.slice(1), ["", "", args.receiver, BNB, args.toAssetId, 1n, args.toAmount]) }]);
+  return { status: true, txHash: tx, logs: [] };
 }
 export const rpc = async (method: string, params: any[]): Promise<any> => {
   if (method === "eth_chainId") return "0x38";
@@ -62,7 +78,8 @@ globalThis.fetch = (async (u: any, o: any) => {
 const client = {
   chain: undefined,
   getGasPrice: async () => 1n, getBlock: async () => ({ timestamp: BigInt(Math.floor(Date.now() / 1000) + w.ahead) }), getBlockNumber: async () => 1n, getLogs: async (q: any) => { if (q.toBlock !== "latest" && q.toBlock > 1n - BigInt(w.behind)) throw new Error("block range extends beyond current head block"); return q.event.name === "Deposited" ? w.logs : []; }, getBalance: async () => 10n ** 18n,
-  waitForTransactionReceipt: async () => ({ status: "success", logs: [] }),
+  waitForTransactionReceipt: async ({ hash }: any) => ({ status: "success", logs: w.txs.get(hash) ?? [] }),
+  multicall: async ({ contracts }: any) => contracts.map(({ functionName, args: [amount, path] }: any) => functionName === "getAmountsOut" && w.price ? { status: "success", result: [amount, path[0] === USDT ? amount / w.price : amount * w.price] } : { status: "failure" }),
   getTransactionReceipt: async ({ hash }: any) => ({ status: "success", blockNumber: 1n, logs: w.txs.get(hash) ?? [] }),
   readContract: async (c: any) => c.functionName === "commitments" ? (w.commitments.get(c.args[0]) ?? 0n)
     : c.functionName === "previewDeposit" ? BigInt(Math.floor(Number(c.args[0] / 10n ** 9n) / w.rate)) * 10n ** 9n
@@ -70,7 +87,7 @@ const client = {
 };
 const session = {
   discoverNotes: async (p: any) => { w.scans.push(p?.fromBlock); return w.onDiscover(); }, exportAccount: async () => ({ notes: w.notes }), isKeystoreRegistered: async () => true,
-  relayTransfer: async (p: any) => w.relay(p), relayWithdraw: async (p: any) => w.relayWithdraw(p),
+  relayTransfer: async (p: any) => w.relay(p), relayWithdraw: async (p: any) => w.relayWithdraw(p), prepareSwapQuote: async (p: any) => swapQuote(p), relayWithdrawAndSwap: async (p: any) => w.relaySwap(p),
 };
 const real = { ...(await import(P + "pool.ts")) }; // keys, sealed store and bill secrets are the real ones
 mock.module(P + "pool.ts", { exports: {
@@ -98,4 +115,4 @@ export function outputsOf(p: any): bigint[] {
   return split(notes, BigInt(p.amount)).payments.map((x: any, i: number) => commitmentOf({ noteAddressHash: p.recipient.noteAddressHash[i], tokenId: p.tokenId, value: x.value.toString(), label: x.label }));
 }
 export const ledger = () => JSON.parse(readFileSync(join(home, "payments.json"), "utf8"));
-export const reset = () => { w.notes = []; w.noteEvents = []; w.commitments.clear(); w.txs.clear(); w.quotes = 0; w.scans = []; w.ahead = 0; w.fees = [50_000_000_000_000n]; w.onDiscover = () => {}; w.deposits = w.drops = undefined; w.ragequits = []; w.logs = []; w.behind = 0; writeFileSync(join(home, "payments.json"), "[]"); };
+export const reset = () => { w.notes = []; w.noteEvents = []; w.commitments.clear(); w.txs.clear(); w.quotes = 0; w.scans = []; w.ahead = 0; w.fees = [50_000_000_000_000n]; w.onDiscover = () => {}; w.deposits = w.drops = undefined; w.ragequits = []; w.logs = []; w.behind = 0; w.swaps = []; w.lie = {}; w.price = 600n; w.rate = 1; writeFileSync(join(home, "payments.json"), "[]"); };

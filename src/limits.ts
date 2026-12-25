@@ -123,13 +123,13 @@ export function fewest<N extends Spendable>(all: N[], amount: bigint, fee: bigin
   }
   return { most };
 }
-/** Before the relayer has named its fee, the first look is at the amount alone. */
-const needed = (amount: bigint, fee: bigint) => `${formatUnits(amount + fee, 18)} needed${fee ? " with the fee" : ", and the relayer's fee on top"}`;
-const tooLittle = (amount: bigint, fee: bigint, most: bigint) =>
+/** Before the relayer has named its fee, the first look is at the amount alone. Undefined: the fee comes out of the amount. */
+const needed = (amount: bigint, fee?: bigint) => `${formatUnits(amount + (fee ?? 0n), 18)} needed${fee === undefined ? "" : fee ? " with the fee" : ", and the relayer's fee on top"}`;
+const tooLittle = (amount: bigint, fee: bigint | undefined, most: bigint) =>
   new Refusal(`Not enough approved money in the pool: ${needed(amount, fee)}, ${formatUnits(most, 18)} can be spent in one payment.`);
 /** For a withdrawal. Nobody gets to see a label there, so any deposit will do. */
-export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): N[] {
-  const { notes, most } = fewest(all, amount, fee, payNotes);
+export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint | undefined, payNotes: boolean): N[] {
+  const { notes, most } = fewest(all, amount, fee ?? 0n, payNotes);
   if (!notes) throw tooLittle(amount, fee, most);
   return notes;
 }

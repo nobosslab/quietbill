@@ -6,6 +6,8 @@ export type Node = Pick<ReturnType<typeof node>, "getBlock" | "multicall">;
 /** The token that somebody means, or undefined. No question to anybody. */
 export declare function tokenOf(text: string): Address | undefined;
 export declare const NOBODY = "Nobody trades this token for USDT or BNB on PancakeSwap.";
+/** What PancakeSwap would give right now for so much BNB in USDT, or for USDT in BNB. 0 when it does not answer. */
+export declare const exchanged: (chain: Pick<Node, "multicall">, toBnb: boolean, amount: bigint) => Promise<bigint>;
 /** Looks before anybody pays: the token as the seller wants it named, or why there would be nothing to sell. */
 export declare function asked(text: string, chain?: Node): Promise<{
     text: string;
