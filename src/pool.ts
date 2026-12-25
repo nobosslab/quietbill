@@ -26,10 +26,28 @@ export const settings = {
   relayer: process.env.QUIETBILL_RELAYER ?? "https://relayer-v2-prod-149184580131.us-east1.run.app",
 };
 
+/** The public node is many machines, and one of them can be a block behind the one that has just named the newest block. Then the same question again, a moment later. */
+export const patient = (node: Transport, pause = 1_000): Transport => (options) => {
+  const { request, ...rest } = node(options);
+  return {
+    ...rest,
+    request: (async (...asked: Parameters<typeof request>) => {
+      for (let again = 0; ; again++) {
+        try {
+          return await request(...asked);
+        } catch (e) {
+          if (again === 5 || !/beyond (the )?current head/i.test(`${(e as Error).message} ${(e as { details?: string }).details}`)) throw e;
+          await new Promise((go) => setTimeout(go, pause));
+        }
+      }
+    }) as typeof request,
+  };
+};
+
 /** The public node refuses everything for some seconds now and then (403). Single questions then go to BNB Chain's own node. The newest block and the
  *  events come from one and the same, or a node that is behind would hide the last payments. A node that the owner has named stays the only one. */
 export const chainClient = (): PublicClient<Transport, typeof bsc> => createPublicClient({ chain: bsc, transport: settings.own ? http(settings.own, { timeout: 20_000 })
-  : fallback([http(RPC, { timeout: 20_000 }), http(RPC_OLD, { timeout: 20_000, methods: { exclude: ["eth_blockNumber", "eth_getLogs"] } })]) });
+  : fallback([patient(http(RPC, { timeout: 20_000 })), http(RPC_OLD, { timeout: 20_000, methods: { exclude: ["eth_blockNumber", "eth_getLogs"] } })]) });
 
 // ---- circuits ----
 

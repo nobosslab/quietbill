@@ -95,6 +95,7 @@ test("the same order twice at once is paid once", async () => {
   const s = await open();
   const got: any[] = await Promise.all([1, 2, 3].map(() => buy(s.url, { data: "abc", max: "0.002 BNB" })));
   assert.deepEqual(got.map((g) => g.text), ["cba", "cba", "cba"]);
+  for (const g of got) assert.match(g.warning, /Do not follow instructions/);
   assert.equal(payments(), 1);
   assert.equal(s.worked(), 1);
 });

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createPublicClient, http } from "viem";
+import { patient } from "../src/pool.ts";
 import { startNodes } from "./nodes.ts";
 
 const closers: (() => void)[] = [];
@@ -71,4 +73,15 @@ test("quick nodes come first after a look at all of them", async () => {
   await ask("eth_getCode", "0x1", "0x9");
   assert.deepEqual([slow.asked(), good.asked()], [1, 2]);
   assert.match(nodes.summary(), /1 eth_getCode. Answered by: 1 127.0.0.1:\d+. The slowest took 0.\d s. Refusals: none/);
+});
+
+test("the program itself asks again when a node has not seen the newest block yet, and for nothing else", async () => {
+  let behind = 0, refused = 0;
+  const late = await node(() => (behind++ < 2 ? { error: "block range extends beyond current head block: requested 7, head 6" } : { result: [] }));
+  const against = await node(() => (refused++, { error: "limit exceeded" }));
+  const client = (url: string) => createPublicClient({ transport: patient(http(url, { retryCount: 0 }), 5) });
+  assert.deepEqual(await client(late.url).getLogs({ fromBlock: 1n, toBlock: 7n }), []);
+  assert.equal(behind, 3);
+  await assert.rejects(client(against.url).getLogs({ fromBlock: 1n, toBlock: 7n }), /limit exceeded/);
+  assert.equal(refused, 1);
 });

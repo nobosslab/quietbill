@@ -10,6 +10,8 @@ export declare const settings: {
     asp: string;
     relayer: string;
 };
+/** The public node is many machines, and one of them can be a block behind the one that has just named the newest block. Then the same question again, a moment later. */
+export declare const patient: (node: Transport, pause?: number) => Transport;
 /** The public node refuses everything for some seconds now and then (403). Single questions then go to BNB Chain's own node. The newest block and the
  *  events come from one and the same, or a node that is behind would hide the last payments. A node that the owner has named stays the only one. */
 export declare const chainClient: () => PublicClient<Transport, typeof bsc>;

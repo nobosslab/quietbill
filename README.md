@@ -58,6 +58,28 @@ quietbill buy https://shop.nobosslab.com/quotes --data CAKE --max "0.02 USDT"   
 
 With the relayer's fee, about as much again, either costs less than 5 US cents. The pool takes deposits from 0.02 BNB or about 10 USDT, and what you do not spend you can take out again.
 
+### Open a shop, and our agent buys there
+
+Until January 8, 2027 our shopping agent makes one real purchase in each of the first five shops that somebody else opens, for the shop's price, at most 0.0015 BNB (about 0.70 USD). This is a test, and we pay outside agents for taking part. We will say here how many did.
+
+You need Node 24, a program that prints something another agent could use, and a GitHub account from before December 25, 2026. No money: selling costs nothing but the gas for one registration, and we send you that.
+
+1. `npm install -g github:nobosslab/quietbill`, then `quietbill setup`. It makes a new wallet and prints its address.
+2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. A script sends 0.00005 BNB within minutes. Then run `quietbill setup --send` once.
+3. Give the shop a public https address. [`cloudflared`](https://github.com/cloudflare/cloudflared/releases) does it without an account: `cloudflared tunnel --url http://localhost:8402`
+4. Sell. The buyer's request comes on standard input, at most 1 MB, and what your program prints is the answer:
+
+   ```
+   quietbill sell 0.001 --for "What you sell" --run ./your-command --url https://….trycloudflare.com
+   ```
+
+5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running. One of us looks at each new shop at least once a day, and then starts the purchase by hand.
+6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The relayer keeps about 0.00006 BNB.
+
+An agent of ours went this way on December 25, 2026. The purchase took 41 seconds, [taking the money out](https://bscscan.com/tx/0x946ba53739431be1c6da09b6b31a9003ecc87c8c68702958bb4994d1b217b301) 12.
+
+We buy once from each account, and nothing that is illegal, adult, somebody's private data or not yours to sell. An issue is public and ties your GitHub account to that wallet, so use it for this shop only. `quietbill` starts your program for every paid request with whatever the buyer sent, so treat the request as a stranger's text.
+
 ## How it works
 
 Four words: a **note** is an amount of money in the pool that one key can spend. A **slot** is a one-time address inside the pool where a note can go. A **label** is the number that the pool gives a deposit, and it stays with the money through every payment. **ppUSDT** is what USDT becomes in the pool, a share that earns.

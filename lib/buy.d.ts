@@ -131,6 +131,7 @@ export declare function buy(address: string, { data, max, again, link, on }?: Pu
     paid: boolean;
     note: string;
 } | {
+    warning: string;
     text: string;
     type: string;
     goods: string;
@@ -152,6 +153,7 @@ export declare function buy(address: string, { data, max, again, link, on }?: Pu
     paid: boolean;
     pass: string;
 } | {
+    warning: string;
     text: string;
     type: string;
     goods: string;
@@ -169,6 +171,7 @@ export declare function buy(address: string, { data, max, again, link, on }?: Pu
     paid: boolean;
     free: boolean;
 } | {
+    warning: string;
     text: string;
     type: string;
     goods: string;
@@ -238,6 +241,7 @@ export declare function buy(address: string, { data, max, again, link, on }?: Pu
     receipt: string;
     paid: boolean;
 } | {
+    warning: string;
     text: string;
     type: string;
     goods: string;
