@@ -15,9 +15,10 @@ function show(r: Result) {
   const state = r.ok ? "pass" : r.lines.some((l) => l.state === "fail") ? "fail" : "unknown";
   const parts: HTMLElement[] = [el("div", `stamp ${state}`, { pass: "Paid", fail: "Do not trust", unknown: "Not checked to the end" }[state])];
   if (r.receipt) {
-    const { bill, payer } = r.receipt, head = el("div", "bill");
-    for (const [k, v] of [["Bill", bill.number], ["For", bill.text], ["Amount", symbolOf(bill.token) === "BNB" ? bill.price : `${bill.price} (${units(bill.amount, bill.token)})`], ["Payee", bill.payee], ["Payer", payer]]) head.append(el("b", "", k), el("span", "", v));
+    const { bill, payer, owner } = r.receipt, head = el("div", "bill");
+    for (const [k, v] of [["Bill", bill.number], ["For", bill.text], ["Amount", symbolOf(bill.token) === "BNB" ? bill.price : `${bill.price} (${units(bill.amount, bill.token)})`], ["Payee", bill.payee], ["Payer", payer], ...(owner ? [["Buyer's wallet", owner.wallet] as const] : [])] as const) head.append(el("b", "", k), el("span", "", v));
     parts.push(head);
+    if (r.ok && r.payer !== "wallet") parts.push(el("p", "whose", r.payer === "named" ? "This proves that the address in the bill paid, not whose address it is." : "The bill names no payer, so whoever has this file could have signed it as the payer."));
   }
   // What is wrong comes first, the rest keeps its order.
   const rank = { fail: 0, unknown: 1, pass: 2 };

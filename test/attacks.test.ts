@@ -138,6 +138,17 @@ test("a receipt cannot show another price than the money that was paid", async (
   assert.deepEqual(await wrong(await receipt(await makeBill({ expiresAt: 9e12 }), hash(6))), ["file"]);
 });
 
+test("no line about the money passes when the sealed note does not hold the numbers in the file", async () => {
+  // Signed properly by both, and still a lie: ten times the amount, in the bill and in the note.
+  const lie = async (bill: any, change: object, tx: Hex) => { const { signature: _, ...good } = await receipt(bill, tx), said = { ...good, notes: [{ ...good.notes[0], ...change }] }; return { ...said, signature: await me.signTypedData(receiptTypedData(said)) }; };
+  const dear = await makeBill({ price: "0.04 BNB", amount: (40n * E15).toString() });
+  const told = await check(await lie(dear, { commitment: (await receipt(await makeBill(), hash(7))).notes[0].commitment }, hash(8)), { rpc: "http://fake" });
+  assert.deepEqual(told.lines.filter((l) => l.state !== "pass").map((l) => l.id), ["amount", "slot", "note", "transaction"]);
+  assert.match(told.lines.find((l) => l.id === "amount")!.detail, /but the sealed note below does not hold that/);
+  assert.deepEqual(await wrong(await lie(await makeBill(), { value: "1" }, hash(9))), ["amount", "slot", "note"]);
+  assert.deepEqual(await wrong(await lie(await usdt("9.52 USDT"), { value: "1" }, hash(10))), ["amount", "slot", "note", "price"], "also not the worth in USDT");
+});
+
 test("a public node that forgets old transactions does not make a good receipt look false, nor a false one good", async () => {
   const [good, never] = [await receipt(await makeBill(), hash(1)), await receipt(await makeBill(), hash(2))], pretend = globalThis.fetch;
   w.txs.delete(hash(2)); // its note is in the pool, its transaction nowhere

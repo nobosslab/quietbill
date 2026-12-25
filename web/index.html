@@ -45,7 +45,7 @@
 <track kind="captions" src="quietbill.vtt" srclang="en" label="English">
 <a href="quietbill.mp4">The film as a file</a>
 </video>
-<p class="note">The purchase in it is real: our second one, on December 23, 2026, with the wait at its true length. Both agents are ours. It says that the seller does not see whose wallet paid. The seller's program does not show it, but <a href="#lookup">a seller who searches can find it</a>.</p>
+<p class="note">The purchase in it is real: our second one, on December 23, 2026, with the wait at its true length. Both agents are ours. The deposit paid for both purchases. The cash-out is the one after our first, a quarter of an hour earlier. What the film calls "a seller who searches" is <a href="#lookup">the first leak in our list</a>.</p>
 </section>
 <!--/film-->
 
@@ -60,7 +60,7 @@
 <p id="says" role="status"></p>
 <div class="who"><p>The buying agent</p><p>The selling agent</p></div>
 <ol id="slips">
-<li class="buyer slip yellow" data-step="asked"><p class="http">POST /</p><p class="said" id="d-text">The harvest was good this year.</p><p>Asks for a translation. No account, no key, no name.</p></li>
+<li class="buyer slip yellow" data-step="asked"><p class="http">POST /</p><p class="said" id="d-text">The harvest was good this year.</p><p>Asks for a translation. No account, no API key, no name.</p></li>
 <li class="seller slip white" data-step="bill"><p class="http">402 Payment Required</p>
 <dl><div><dt>Bill</dt><dd id="d-number">QB-LXRQET</dd></div><div><dt>For</dt><dd id="d-for">One translation into German</dd></div><div><dt>Amount</dt><dd class="sum" id="d-price">0.004 BNB</dd></div></dl>
 <p>A bill signed by the seller, with a fresh slot in the pool that only the seller can open.</p></li>
@@ -77,11 +77,21 @@
 <div class="who"><p>The buying agent</p><p>The selling agent</p></div>
 <ol id="walk">
 
+<li class="buyer slip yellow" id="step-0">
+<h3><button type="button" aria-expanded="true" aria-controls="body-0"><span class="n">0</span><span class="http">Before the first purchase <span>money goes into the pool</span></span><span class="when">01:08:40</span></button></h3>
+<div class="body" id="body-0">
+<p>The buyer put 0.02 BNB into Privacy Pools. That is the smallest deposit, and it is enough for four purchases like this one. The pool’s operator screens every deposit. Until a list with ours was published the money could not be spent. That took nine minutes. It can take up to seven days, so an agent fills up ahead. <a href="https://bscscan.com/tx/0x274ba9fc6c8df54c20c467c37e10588db9c73ec59f7b0003edc201c158dc0d86">The deposit on BscScan.</a></p>
+<div class="live" data-live="deposit"></div>
+<details data-raw="deposit"><summary>Open what the chain has</summary><pre></pre></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>The buyer's wallet, the amount, the time, and that it uses the pool. This is the one step that hides nothing.</dd></div><div><dt>The seller</dt><dd>Nothing. Nobody has asked it for anything yet.</dd></div><div><dt>The payer</dt><dd>Its balance in the pool, and whether it is approved.</dd></div><div class="wide"><dt>Servers on the way</dt><dd>The pool's operator knows the label of the deposit. Every receipt paid from it carries that label.</dd></div></dl>
+</div></li>
+
 <li class="buyer slip yellow" id="step-1">
 <h3><button type="button" aria-expanded="true" aria-controls="body-1"><span class="n">1</span><span class="http">POST / <span>asks for a translation</span></span></button></h3>
 <div class="body" id="body-1">
 <p class="said">The harvest was good this year.</p>
-<p>The buying agent sends its sentence. No account, no key, no name.</p>
+<p>The buying agent sends its sentence. No account, no API key, no name.</p>
 <div class="live"><div class="line none"><b>Our word</b><div><p>Nothing here can be checked. The receipt will prove the payment, not the question.</p></div></div></div>
 <details><summary>Open the request</summary><pre>POST /
 content-type: text/plain; charset=utf-8
@@ -127,7 +137,7 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <div class="body" id="body-5">
 <p>The receipt opens this one payment: this note, this amount, this bill. For the seller it is signed with a key made for this purchase, so it does not name the wallet.</p>
 <div class="live" data-live="receipt"></div>
-<details data-raw="receipt"><summary>Open the receipt</summary><pre></pre><p class="missing">This is the copy for the owner, signed by the real wallet. Missing: the seller's copy, with the one-time key, in the <code>PAYMENT-SIGNATURE</code> header.</p></details>
+<details data-raw="receipt"><summary>Open the receipt</summary><pre></pre><p class="missing">This is the copy for the owner, signed by the real wallet. Missing: the seller's copy, with the one-time key, in the <code>PAYMENT-SIGNATURE</code> header.</p><p class="missing">On December 25 we changed one thing: now the buyer sends the address of that key with its first request and the seller writes it into the bill. This older bill names nobody, so whoever has the file could sign it as the payer.</p></details>
 <h4>Who knows what now</h4>
 <dl class="knows"><div><dt>The public</dt><dd>Nothing new.</dd></div><div><dt>The seller</dt><dd>This payment and the label of the deposit behind it. Our second purchase came from the same deposit, so this shop could tell: the same customer. With the label it could also <a href="#lookup">look up our buyer's wallet</a> in public lists.</dd></div><div><dt>The payer</dt><dd>It keeps the copy with its wallet's signature. We publish ours, that is why you can see the wallet here.</dd></div></dl>
 </div></li>
@@ -183,10 +193,10 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <tr><th>The payment</th><td>The time, the token, the relayer's fee and the number of notes. Not the two agents, not the amount.</td><td>A relayer sends it, never your own wallet. If no relayer answers, nothing is paid.</td></tr>
 <tr><th>Taking money out</th><td>The receiving address, the amount and the time. The exact sum of a bill, or a withdrawal soon after it, is easy to guess. <a href="#step-7">Ours came 56 seconds later.</a></td><td><code>withdraw</code> pays to any fresh address, warns about equal sums and keeps to <code>othersSinceDeposit</code>. It does not make you wait after a payment.</td></tr>
 <tr><th>Your internet address</th><td>The seller, the relayer, the screening service and the chain node see it. The node is also asked about your wallet and about the payment, so its operator can connect the two.</td><td>Lists of notes, deposits and approvals are loaded whole, so nobody learns which one is yours. The node can be your own: <code>QUIETBILL_RPC</code>. Your address is not hidden, that needs a network such as Tor or Nym.</td></tr>
-<tr><th>Receipts and bills passed on</th><td>Your copy of a receipt shows both addresses, the text and the amount to everybody who gets it. Whoever has a bill can see on the chain when it was paid.</td><td>The seller gets a copy signed with a one-time key. <code>buy</code> refuses a seller who wants to know who pays.</td></tr>
-<tr><th>Screening</th><td>The pool's operator checks every deposit and knows its label, so with a receipt in hand it can tell which deposit paid. Ours was approved within eleven minutes. Often it takes less than an hour, at most seven days.</td><td>Waiting money is never spent in public instead. Refused money comes back with <code>rescue</code>, in public: that also points to earlier payments from that deposit.</td></tr>
+<tr><th>Receipts and bills passed on</th><td>Your copy of a receipt shows both addresses, the text and the amount to everybody who gets it. Whoever has a bill can see on the chain when it was paid.</td><td>The seller gets a copy signed with a key made for this purchase, without the part that says whose key it is. <code>buy</code> refuses a bill that names anybody but that key.</td></tr>
+<tr><th>Screening</th><td>The pool's operator checks every deposit and knows its label, so with a receipt in hand it can tell which deposit paid. Ours was approved in nine minutes. Often it takes less than an hour, at most seven days.</td><td>Waiting money is never spent in public instead. Refused money comes back with <code>rescue</code>, in public: that also points to earlier payments from that deposit.</td></tr>
 <tr><th>Your agent's own model</th><td>What an agent reads over MCP goes to the company that runs its model: bills, prices, goods, and with <code>status</code> also the wallet's address.</td><td>No answer ever contains the key. Apart from that nothing: use the commands without a model, or a model on your own machine.</td></tr>
-<tr><th>A small crowd</th><td><p>The pool on BNB Chain is young. By December 24, 2026 it had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours.</p><p>So an agent that pays all day is a rhythm that everybody sees. They do not see whose it is, but there are not many to choose from.</p></td><td>Nothing we can do alone. The more people use it, the harder it is to guess.</td></tr>
+<tr><th>A small crowd</th><td><p>The pool on BNB Chain is young. By December 24, 2026 it had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours.</p><p>So an agent that pays all day is a rhythm that everybody sees. They do not see whose it is, but there are not many to choose from.</p></td><td><p>A <a href="#pass">pass</a> puts many requests into one payment, so there is no rhythm to watch. The seller then knows that they all come from one buyer.</p><p>The size of the crowd we cannot change alone. The more people use the pool, the harder it is to guess.</p></td></tr>
 <tr id="counter-leak" hidden><th>To us, at the counter</th><td>If you start a purchase on this page, both agents are ours. Our server sees your sentence and your internet address, and our agents keep the translation with their order.</td><td>The address is held in memory for a day, to count purchases. Type nothing private.</td></tr>
 </tbody>
 </table>
@@ -197,11 +207,11 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <table>
 <thead><tr><th>Criterion</th><th>Weight</th><th>Where to look</th></tr></thead>
 <tbody>
-<tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that. Two purchases with real money, both agents ours: <a href="https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98">first</a>, <a href="https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68">second</a>. Nobody outside has used it yet.</td></tr>
+<tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that. One that asks all day buys <a href="#pass">a pass</a>, so far only on a copy of BNB Chain. Two purchases with real money, both agents ours: <a href="https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98">first</a>, <a href="https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68">second</a>. Nobody outside has used it yet.</td></tr>
 <tr><th>Use of v2 features</th><td>25%</td><td>With real money: <a href="#step-2">a payment request</a> in every 402, <a href="#step-4">a private transfer</a> through the relayer, <a href="#step-5">selective disclosure</a> of one note, screening status, <a href="#step-7">a private withdrawal</a>. So far only on a copy of BNB Chain: prices in USDT, paid in ppUSDT that earns yield, and ragequit as <code>rescue</code>.</td></tr>
 <tr><th>User experience</th><td>20%</td><td><a href="#steps">Step through a purchase</a> and <a href="#check">check its receipt</a>, no wallet needed. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> lets you buy a translation on your own machine, without real money. For agents it is <a href="#commands">one command</a>, MCP, or <a href="https://github.com/nobosslab/quietbill#with-the-official-x402-client">one more scheme</a> in the official x402 client.</td></tr>
 <tr><th>Privacy design</th><td>15%</td><td><a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase.</td></tr>
-<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 121 tests, 24 of them on a copy of BNB Chain with the real contracts and real proofs. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
+<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 146 tests, 25 of them on a copy of BNB Chain with the real contracts and real proofs. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
 </tbody>
 </table>
 </section>
@@ -221,6 +231,10 @@ quietbill sell 0.004 --run ./translate.sh \
 quietbill deposit 0.02 --send
 quietbill buy https://… --max "0.004 BNB" \
   --data "The harvest was good this year."</code></pre>
+<p id="pass" class="after">An agent that asks all day buys a pass, one payment for many requests:</p>
+<pre><code>quietbill sell 0.02 --uses 50 --run ./translate.sh \
+  --for "One translation into German"</code></pre>
+<p class="after">Every request is signed with the key of the pass, so nobody else can use it up. While a pass is open <code>buy</code> takes the next request out of it and pays nothing new. You pay ahead: a shop that stops answering keeps the money.</p>
 <p class="after">For work that takes days there are plain bills: <code>bill</code> writes one as a file, <code>pay</code> pays it, <code>check</code> reads the receipt.</p>
 </div>
 <div>

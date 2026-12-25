@@ -56,7 +56,7 @@ test("the official client buys, the seller does not see the wallet, and the rece
   assert.doesNotMatch(JSON.stringify(header), /private|Mallory/);
   assert.deepEqual(Object.keys(header), ["x402Version", "accepted", "payload"]);
   const [receipt] = readdirSync(join(home, "receipts")).slice(-1);
-  assert.equal(JSON.parse(readFileSync(join(home, "receipts", receipt!), "utf8")).payer, me.address, "our own copy names us");
+  assert.equal(JSON.parse(readFileSync(join(home, "receipts", receipt!), "utf8")).owner.wallet, me.address, "our own copy names us");
   // Our command knows the order. A client that asks again wants it anew, as with every other scheme.
   assert.match((await buy(s.url, { data: "abc", max: "0.002 BNB" }) as any).note, /nothing new was paid/);
   assert.equal(await (await shopper({ max: "0.002 BNB", on: ({ step }) => steps.push(step) })(s.url, text("abc"))).text(), "cba");

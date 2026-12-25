@@ -30,7 +30,7 @@ test("ask, pay, get the goods; the seller does not see the wallet", async () => 
   assert.ok(!JSON.stringify(open_).includes("private"), "what stands behind # stays here");
   // This wallet plays both sides, so its address stands in the bill as payee, and nowhere else.
   assert.equal(JSON.stringify(open_).toLowerCase().split(me.address.toLowerCase()).length - 1, 2);
-  assert.equal(JSON.parse(readFileSync(got.receipt, "utf8")).payer, me.address, "our own copy names us");
+  assert.equal(JSON.parse(readFileSync(got.receipt, "utf8")).owner.wallet, me.address, "our own copy names us");
 });
 
 test("the same order again shows the old goods, --again pays anew", async () => {

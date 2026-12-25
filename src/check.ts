@@ -3,12 +3,12 @@ import { createPublicClient, fallback, formatUnits, http, isAddressEqual, pad, p
 import type { Transport } from "viem";
 import { poseidon2 } from "poseidon-lite/poseidon2";
 import { poseidon4 } from "poseidon-lite/poseidon4";
-import { billSigned, onKnownPool, readReceipt, receiptSigned, Refusal } from "./bill.ts";
+import { billSigned, onKnownPool, ownerSigned, readReceipt, receiptSigned, Refusal } from "./bill.ts";
 import type { PaidNote, Receipt } from "./bill.ts";
 import { CHAIN_ID, POOL, RPC, RPC_OLD, symbolOf, TOKENS, units } from "./chain.ts";
 
 export interface Line {
-  id: "file" | "pool" | "payee" | "payer" | "amount" | "price" | "slot" | "note" | "chain" | "time" | "transaction";
+  id: "file" | "pool" | "payee" | "payer" | "owner" | "amount" | "price" | "slot" | "note" | "chain" | "time" | "transaction";
   /** `unknown` means the chain could not be asked. It is not a pass. */
   state: "pass" | "fail" | "unknown";
   title: string;
@@ -20,6 +20,9 @@ export interface Result {
   ok: boolean;
   lines: Line[];
   receipt?: Receipt;
+  /** Who paid, as far as a good receipt proves it. wallet: a wallet that says so itself, and the payee's bill was for its key. named: the address in
+   *  the bill, nobody says whose it is. open: the bill names nobody, so whoever has the file can sign as the payer. */
+  payer?: "wallet" | "named" | "open";
 }
 
 const POOL_ABI = parseAbi([
@@ -79,17 +82,32 @@ export async function check(file: unknown, options: { rpc?: string; transport?: 
       ? "The holder of this address, the one the payee wrote the bill for, says: with this note in this transaction I paid this bill."
       : "The holder of this address says: with this note in this transaction I paid this bill.",
     named
-      ? "Which wallet the money came from. The pool hides that from the public."
+      ? r.owner
+        ? "Whose address it is: a key made for this one purchase. That is the next line."
+        : "Whose address it is. If it is a key made for this one purchase, only the buyer's own copy says which wallet is behind it, and this is not that copy."
       : "That it was really them. The bill names no payer, so anybody who has this file could sign the same claim.",
   );
 
+  if (r.owner)
+    add(
+      "owner",
+      named !== undefined && right && (await ownerSigned(r, r.owner)),
+      "Buyer's wallet",
+      named ? r.owner.wallet : `${r.owner.wallet}, but the bill names no payer, so anybody could have written this part`,
+      "This wallet and the key that paid both say that they belong together. So nobody can put in another wallet, or name one that does not agree.",
+      "Which deposit the money came from. The pool hides that from the public.",
+    );
+
+  // The numbers of a note count only when they give its commitment. Without that they are what somebody wrote into the file.
+  const sealed = r.notes.every((n) => commitmentOf(n) === BigInt(n.commitment));
   const sum = r.notes.reduce((s, n) => s + BigInt(n.value), 0n);
   const sameToken = r.notes.every((n) => isAddressEqual(n.tokenId, bill.token));
+  const exact = sum === BigInt(bill.amount) && sameToken, paid = sameToken ? units(sum, bill.token) : "in another token";
   add(
     "amount",
-    sum === BigInt(bill.amount) && sameToken,
+    sealed && exact,
     "Amount",
-    `The bill asks for ${units(bill.amount, bill.token)} (${bill.price}), the payment is ${sameToken ? units(sum, bill.token) : "in another token"}`,
+    `The bill asks for ${units(bill.amount, bill.token)} (${bill.price}), ${sealed ? `the payment is ${paid}` : `the file says the payment is ${paid}, but the sealed note below does not hold that`}`,
     "The payment is exactly what the bill asks for, in the same token.",
     "That no other bill uses the same payment. The payee could sign two bills for it, so compare the transactions of the receipts you get.",
   );
@@ -97,15 +115,15 @@ export async function check(file: unknown, options: { rpc?: string; transport?: 
   const slots = new Set(bill.request.noteAddressHashes.map(BigInt));
   add(
     "slot",
-    r.notes.every((n) => slots.has(BigInt(n.noteAddressHash))),
+    sealed && r.notes.every((n) => slots.has(BigInt(n.noteAddressHash))),
     "Payee of the payment",
-    `${r.notes.length} of the ${slots.size} payment slots in the bill`,
+    sealed ? `${r.notes.length} of the ${slots.size} payment slots in the bill` : "The sealed note below does not hold the slot that the file names",
     "The money went to a slot that the payee named as theirs in the signed bill.",
     "That the payee can open the slot. Only the payee knows its secret, and a wrong slot would be the payee's own loss.",
   );
   add(
     "note",
-    r.notes.every((n) => commitmentOf(n) === BigInt(n.commitment)),
+    sealed,
     "Sealed note",
     r.notes.map((n) => n.commitment).join(", "),
     "The note on the chain can only hold this amount, this token and this slot. Any change gives another number.",
@@ -131,9 +149,9 @@ export async function check(file: unknown, options: { rpc?: string; transport?: 
     const price = parseUnits(bill.price.replace(" USDT", ""), 18);
     add(
       "price",
-      worth === undefined ? "unknown" : worth >= (price * 98n) / 100n,
+      !(sealed && exact) ? false : worth === undefined ? "unknown" : worth >= (price * 98n) / 100n,
       "Price",
-      worth === undefined ? why || "The node did not answer. Try again or use another one." : `The bill says ${bill.price}. Its shares are worth ${Number(formatUnits(worth, 18)).toFixed(4)} USDT today`,
+      !(sealed && exact) ? "The payment is not what the bill asks for, see the amount above" : worth === undefined ? why || "The node did not answer. Try again or use another one." : `The bill says ${bill.price}. Its shares are worth ${Number(formatUnits(worth, 18)).toFixed(4)} USDT today`,
       "The shares in the pool are worth the price in the bill.",
       "What they were worth to the cent on the day of the payment.",
     );
@@ -194,5 +212,5 @@ export async function check(file: unknown, options: { rpc?: string; transport?: 
     "Who sent it: a relayer did, for the payer.",
   );
 
-  return { ok: lines.every((l) => l.state === "pass"), lines, receipt: r };
+  return { ok: lines.every((l) => l.state === "pass"), lines, receipt: r, payer: named ? (r.owner ? "wallet" : "named") : "open" };
 }

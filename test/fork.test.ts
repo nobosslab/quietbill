@@ -223,7 +223,7 @@ test("check finds every change", async () => {
 
   // The payer lies and signs it properly.
   const [note] = receipt.notes;
-  assert.deepEqual(failed(await check(await receiptBy(payer, { notes: [{ ...note!, value: "9000000000000000" }] }), options)), ["amount", "note"]);
+  assert.deepEqual(failed(await check(await receiptBy(payer, { notes: [{ ...note!, value: "9000000000000000" }] }), options)), ["amount", "slot", "note"], "no number of the file counts that the sealed note does not hold");
   assert.deepEqual(failed(await check(await receiptBy(payer, { transaction: `0x${"12".repeat(32)}` }), options)), ["transaction"]);
   const otherBill = await billBy(payee, { request: json((await good("payee", "bill", "0.005", "--for", "Another one")).file).request });
   assert.deepEqual(failed(await check(await receiptBy(payer, { bill: otherBill }), options)), ["slot", "transaction"]);
@@ -391,8 +391,8 @@ test("an agent does it over MCP", { timeout: 300_000 }, async () => {
 });
 
 /** The payee's shop. */
-async function capitals(): Promise<{ child: ChildProcess; url: string }> {
-  const child = spawn(process.execPath, [CLI, "sell", "0.001", "--for", "Text in capitals", "--run", "tr a-z A-Z", "--port", "0"], { env: envOf("payee") });
+async function capitals(...more: string[]): Promise<{ child: ChildProcess; url: string }> {
+  const child = spawn(process.execPath, [CLI, "sell", "0.001", "--for", "Text in capitals", "--run", "tr a-z A-Z", "--port", "0", ...more], { env: envOf("payee") });
   children.push(child);
   let said = "";
   const url = await new Promise<string>((resolve, reject) => {
@@ -416,7 +416,8 @@ test("a command is sold over http, bought once, and a buyer who paid and vanishe
   assert.match((await good("payer", "buy", url, "--data", "hello")).note, /nothing new was paid/);
   assert.equal(fork.relayer.relayed, relayed + 1);
   const kept = json(got.receipt);
-  assert.equal(kept.payer, accountOf("payer").address, "our own copy names us");
+  assert.equal(kept.owner.wallet, accountOf("payer").address, "our own copy names us");
+  assert.deepEqual([kept.payer, (await check(kept, { rpc: fork.rpc })).payer], [kept.bill.payer, "wallet"], "the bill was written for the key of this purchase");
   assert.equal((await good("payee", "inbox")).bills.at(-1).state, "paid");
 
   // Pays the shop's bill and never comes for the goods.
@@ -469,6 +470,41 @@ test("the official x402 client buys with our scheme, and a cut connection costs 
     wire.close();
     child.removeAllListeners("close");
     child.kill();
+  }
+});
+
+test("a pass is paid once, and four commands use it at a shop of two processes", { timeout: 300_000 }, async () => {
+  setLimits("payer", { BNB: { bill: "0.003", day: "1", fee: "0.001" } });
+  await good("payer", "deposit", "0.02", "--send"); // the tests before have spent the others
+  await fork.approve(await labels("payer"));
+  const shops = [await capitals("--uses", "4", "--days", "2"), await capitals("--uses", "4", "--days", "2")];
+  // The buyer knows one address, and behind it now one process answers, now the other.
+  let turn = 0;
+  const front = createServer(async (req, res) => {
+    const parts: Buffer[] = [];
+    for await (const part of req) parts.push(part as Buffer);
+    const { host: _, connection: __, "transfer-encoding": ___, ...headers } = req.headers as Record<string, string>;
+    const answer = await fetch(shops[turn++ % 2]!.url, { method: req.method!, body: Buffer.concat(parts), headers });
+    res.writeHead(answer.status, Object.fromEntries([REQUIRED, RESPONSE].flatMap((h) => (answer.headers.has(h) ? [[h, answer.headers.get(h)!]] : [])))).end(await answer.text());
+  });
+  await new Promise<void>((r) => front.listen(0, "127.0.0.1", r));
+  try {
+    const at = `http://127.0.0.1:${(front.address() as AddressInfo).port}/`, relayed = fork.relayer.relayed;
+    assert.match((await good("payer", "buy", at, "--data", "one")).text, /^4 requests until .* UTC: Text in capitals$/);
+    const first = await good("payer", "buy", at, "--data", "one", "--max", "0.001 BNB");
+    assert.deepEqual([first.text, first.pass.split(".")[0]], ["ONE", "Pass: 1 of 4 used"]);
+    assert.match((await good("payer", "status")).passes[0].used, /^Pass: 1 of 4 used/);
+    const rest = await Promise.all(["two", "three", "four"].map((data) => good("payer", "buy", at, "--data", data)));
+    assert.deepEqual(rest.map((r) => r.text), ["TWO", "THREE", "FOUR"]);
+    assert.ok(rest.every((r) => /used, nothing new was paid/.test(r.pass)));
+    assert.equal(fork.relayer.relayed, relayed + 1, "one transaction for four requests");
+    assert.equal((await good("payer", "buy", at, "--data", "five")).paid, false, "the fifth is asked to pay anew");
+    const proved = await good("payer", "check", first.receipt);
+    assert.deepEqual([proved.ok, proved.payer], [true, "wallet"]);
+    assert.equal((await good("payee", "inbox")).bills.at(-1).state, "paid");
+  } finally {
+    front.close();
+    for (const { child } of shops) child.removeAllListeners("close"), child.kill();
   }
 });
 

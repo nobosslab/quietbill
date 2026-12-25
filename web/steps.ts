@@ -1,4 +1,4 @@
-// "Step through a real purchase": seven slips, one open at a time. What a slip says about the chain is looked up here, in the visitor's browser.
+// "Step through a real purchase": eight slips, one open at a time. What a slip says about the chain is looked up here, in the visitor's browser.
 // The words and the receipt are ours. Every number of a line comes from the answer of a public node, or the line says "Not known".
 import { createPublicClient, custom, formatUnits, isAddressEqual, parseAbi, parseEventLogs } from "viem";
 import type { Hex } from "viem";
@@ -10,6 +10,8 @@ import { ENTRYPOINT, RELAY, RPC, RPC_OLD, TOKENS } from "../src/chain.ts";
 
 /** From the pool's public list, compared with the chain on December 24, 2026. The transaction of the payment is in the receipt. */
 const DEPOSIT = "0x274ba9fc6c8df54c20c467c37e10588db9c73ec59f7b0003edc201c158dc0d86", WITHDRAWAL = "0xde7c68a0ddb8e6f8c3c1a318b5950147825f4bc984487a05dcb01e19436bb99d";
+/** The first list of approved deposits with ours in it. Its text lies on IPFS, we compared it on December 24, 2026. */
+const LIST = "0x23a305ea3847c3052e3d64d678fac44126c6a35b2001e595c8ad0bd0bc39d512";
 /** Later that day: the rest of the seller's money and the rest of the buyer's. */
 const RESTS = ["0xa15aa03683a31f58e28060a07820cde4dbc8380cfce1c420eb1db2f37717af08", "0x52699f8f8739e485f63fdba55a697aa792e28bc6add50c41b4bba2ccdf1c1945"] as const;
 const SCREENING = "https://api-v2.0xbow.io";
@@ -89,7 +91,7 @@ const checked = async () => {
   if (result.lines.some((l) => l.state === "unknown")) whole = undefined;
   return result;
 };
-const payment = once(async () => look((await ours()).transaction)), deposit = once(() => look(DEPOSIT)), withdrawal = once(() => look(WITHDRAWAL)), rests = once(() => Promise.all(RESTS.map(look)));
+const payment = once(async () => look((await ours()).transaction)), deposit = once(() => look(DEPOSIT)), withdrawal = once(() => look(WITHDRAWAL)), list = once(() => look(LIST)), rests = once(() => Promise.all(RESTS.map(look)));
 
 // ---- what each slip looks up ----
 
@@ -101,9 +103,19 @@ const pick = async (...ids: Line["id"][]) => {
   const { lines } = await checked();
   return ids.flatMap((id) => lines.filter((l) => l.id === id)).map((l) => lineOf({ ...l, provesNot: l.id === "payer" ? l.provesNot : "" }, true));
 };
+/** The wallet that bought. In receipts since December 25 the payer is a key made for the purchase, and the wallet stands in the owner's part. */
+const buyerOf = (r: Receipt) => r.owner?.wallet ?? r.payer;
 const line = (state: State, title: string, detail: string, proves = "", provesNot = "") => lineOf({ state, title, detail, proves, provesNot }, true);
 
 const LOOKUPS: Record<string, () => Promise<HTMLElement[]>> = {
+  async deposit() {
+    const [r, put, out] = await Promise.all([ours(), deposit(), list()]);
+    const gap = out.at - put.at, sameWallet = isAddressEqual(put.receipt.from, buyerOf(r));
+    return [
+      line(sameWallet ? "leak" : "unknown", "The deposit", `${clock(put.at)}, ${bnb(put.tx.value)} from ${short(put.receipt.from)}`, "The same wallet signed the receipt that we publish. A deposit is public, for every user of this pool."),
+      line("pass", "The list", `${clock(out.at)}, ${Math.floor(gap / 60)} minutes and ${gap % 60} seconds later`, "", "That our deposit is in it. The list itself is on IPFS, and we looked."),
+    ];
+  },
   bill: () => pick("payee"),
   terms: () => pick("pool"),
   async payment() {
@@ -111,9 +123,9 @@ const LOOKUPS: Record<string, () => Promise<HTMLElement[]>> = {
     const moved = paid.events.find((e) => e.eventName === "Transacted")!.args;
     const everything = (paid.tx.input + paid.receipt.logs.map((l) => l.data + l.topics.join("")).join("") + paid.receipt.from + paid.receipt.to).toLowerCase();
     const bytes = (paid.tx.input.length - 2) / 2 + paid.receipt.logs.reduce((n, l) => n + (l.data.length - 2) / 2 + l.topics.length * 32, 0);
-    const words: [string, string][] = [["the payer's wallet", r.payer.slice(2)], ["the seller's address", r.bill.payee.slice(2)], ["the amount", BigInt(r.bill.amount).toString(16)]];
+    const words: [string, string][] = [["the payer's wallet", buyerOf(r).slice(2)], ["the seller's address", r.bill.payee.slice(2)], ["the amount", BigInt(r.bill.amount).toString(16)]];
     const found = words.filter(([, w]) => everything.includes(w.toLowerCase())).map(([name]) => name);
-    const gap = paid.at - put.at, sameWallet = isAddressEqual(put.receipt.from, r.payer);
+    const gap = paid.at - put.at, sameWallet = isAddressEqual(put.receipt.from, buyerOf(r));
     return [
       ...lines,
       line("pass", "Written there", `${bnb(moved.withdrawnValue)} for the relayer, ${moved.nullifierHashes.length} note used up, ${moved.outputCommitments.length} new ones`),
@@ -154,6 +166,7 @@ const RAW: Record<string, () => Promise<string>> = {
   refusal: () => spoken(2),
   second: () => spoken(3),
   payment: () => chainText(payment),
+  deposit: () => chainText(deposit),
   withdrawal: () => chainText(withdrawal),
 };
 
@@ -167,7 +180,7 @@ async function ask(box: HTMLElement) {
   if (lines.some((l) => l.classList.contains("unknown"))) box.append(Object.assign(el("button", "dark", "Ask again"), { type: "button", onclick: () => void ask(box) }));
 }
 
-const NAMES = ["the request", "the bill", "the checks", "the payment", "the receipt", "the goods", "cashing out"];
+const NAMES = ["the deposit", "the request", "the bill", "the checks", "the payment", "the receipt", "the goods", "cashing out"];
 export function steps() {
   const slips = [...document.querySelectorAll<HTMLElement>("#walk > li")], heads = slips.map((s) => s.querySelector<HTMLButtonElement>("h3 button")!);
   const asked = new Set<HTMLElement>();
@@ -211,10 +224,11 @@ export function steps() {
   const linked = (hash: string) => slips.findIndex((s) => `#${s.id}` === hash);
   document.addEventListener("click", (e) => {
     const n = linked((e.target as HTMLElement).closest?.("a")?.getAttribute("href") ?? "");
-    if (n >= 0) e.preventDefault(), history.replaceState(null, "", `#step-${n + 1}`), open(n);
+    if (n >= 0) e.preventDefault(), history.replaceState(null, "", `#${slips[n]!.id}`), open(n);
   });
   const first = linked(location.hash);
-  open(Math.max(first, 0), first >= 0);
+  // The story begins with the request. What came before it waits on top, shut.
+  open(first < 0 ? 1 : first, first >= 0);
 
   $("count-it").onclick = count;
 }

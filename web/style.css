@@ -69,7 +69,7 @@ button.dark,.button.dark{background:var(--print);color:var(--white);font-size:17
 .line p+p{color:#4a4f4c}
 .line code{font:400 14px/1.35 Typed,monospace;color:var(--typed)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
-.after{margin-top:16px}
+.after{margin-top:16px}.result .whose{font-size:16px;margin:0 0 14px}
 pre{background:var(--edge);padding:16px;overflow-x:auto;margin:18px 0 0}
 code{font:400 15px/1.5 Typed,monospace}
 ul{margin:0 0 14px;padding-left:20px}li{margin-bottom:6px}

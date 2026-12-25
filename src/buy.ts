@@ -3,12 +3,15 @@
 // `buy` at the end is the command. The steps before it are shared with x402-client.ts, where somebody else's client does the asking.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { parseUnits } from "viem";
+import { isAddressEqual, parseUnits } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { receiptTypedData, Refusal } from "./bill.ts";
+import type { Address, Hex } from "viem";
+import { receiptTypedData, Refusal, useSigned, useTypedData } from "./bill.ts";
 import type { Bill, Receipt } from "./bill.ts";
 import * as core from "./core.ts";
-import { billFrom, MOST_GOODS, PAYMENT, packPayment, REQUIRED } from "./x402.ts";
+import { counted, ended, lasting, numberFor, passAt, passFor, passPrivacy, savePass } from "./pass.ts";
+import type { Pass } from "./pass.ts";
+import { billFrom, MOST_GOODS, pathIn, PAYER, PAYMENT, packPayment, requestHash, REQUIRED, RESPONSE, responseIn, sha256 } from "./x402.ts";
 import type { Asked } from "./x402.ts";
 
 export interface Purchase {
@@ -25,6 +28,10 @@ export interface Purchase {
 }
 export type Step = { step: "bill"; bill: Bill } | { step: "receipt"; receipt: Receipt };
 interface Order extends Asked {
+  /** Made for this purchase before the first request. Its address stands in the bill as payer, unless the shop is an older one. Gone with the goods. */
+  key?: Hex;
+  /** Out of a pass: its number, what it is signed for, and the header that goes out, always the same one. */
+  use?: { number: number; request: Hex; payment: string };
   done?: { transaction: string; type: string; at: string };
   /** The finished order before this one. It comes back when this one ends without a payment. */
   old?: Order;
@@ -39,9 +46,15 @@ export function amountOf(text: string): { value: bigint; symbol: string } {
   return { value: parseUnits(value, 18), symbol };
 }
 
-/** For the seller the receipt is signed by a key made for this purchase. So the receipt does not name the wallet that bought. */
-async function unnamed(receipt: Receipt): Promise<Receipt> {
-  const once = privateKeyToAccount(generatePrivateKey());
+/** A key for one purchase. Its address goes out with the first request. */
+export function newKey(): { key: Hex; address: Address } {
+  const key = generatePrivateKey();
+  return { key, address: privateKeyToAccount(key).address };
+}
+/** For the seller the receipt is signed by the key made for this purchase. So it does not name the wallet that bought, and our own copy, which does, stays here. */
+async function forSeller({ owner, ...receipt }: Receipt, key: Hex = generatePrivateKey()): Promise<Receipt> {
+  if (owner) return receipt; // that key has signed it already
+  const once = privateKeyToAccount(key);
   const { signature: _, ...rest } = receipt;
   const statement = { ...rest, payer: once.address };
   return { ...statement, signature: await once.signTypedData(receiptTypedData(statement)) };
@@ -87,7 +100,7 @@ export function orderAt(address: string, data?: string, other?: string) {
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) throw new Refusal("Only https addresses. On the way the receipt could be read.");
   const id = createHash("sha256").update(JSON.stringify([url.href, data ?? null, ...(other ? [other] : [])])).digest("hex").slice(0, 32), file = `orders/${id}.json`;
   const paid = `You have paid. Run the same command again: it sends the same receipt and pays nothing new. If ${url.host} refuses for good, delete ${core.store.path(file)} to order anew.`;
-  return { url, id, file, goods: `orders/${id}.goods`, paid };
+  return { url, id, file, goods: `orders/${id}.goods`, paid, asks: { method: data === undefined ? "GET" : "POST", body: sha256(data ?? "") } };
 }
 export type At = ReturnType<typeof orderAt>;
 /** Two agents with the same order at the same time would pay twice. */
@@ -96,7 +109,7 @@ export const alone = <T>({ id }: At, work: () => Promise<T>) => core.store.exclu
 /** An order goes on only when its money may have left. Everything else is asked for again, and only the goods of an `old` one count. */
 export function orderFrom({ file }: At): { order?: Order; old?: Order } {
   const order = core.store.read<Order | null>(file, null);
-  if (order && !order.done && core.started(order.bill)) return { order };
+  if (order && !order.done && core.started(order.bill) && !(order.use && ended(order.bill))) return { order };
   const old = order?.done ? { bill: order.bill, done: order.done } : order?.old;
   return old ? { old } : {};
 }
@@ -106,37 +119,41 @@ export function begun(address: string, data?: string): { bill: Bill; paying: boo
   return order ? { bill: order.bill, paying: core.started(order.bill) } : undefined;
 }
 
-export function mustBeNew({ url }: At, { bill }: Asked) {
-  // A receipt for a named payer carries the wallet's own signature. And a bill from an earlier purchase would bring its receipt.
-  if (bill.payer) throw new Refusal(`${url.host} wants to know who pays. Nothing was paid.`);
+export function mustBeNew({ url }: At, { bill }: Asked, once: Address) {
+  // A bill may name the key we have just made, and nobody else: not our wallet, and not another buyer. A bill from an earlier purchase would bring its receipt.
+  if (bill.payer && !isAddressEqual(bill.payer, once)) throw new Refusal(`${url.host} wants to know who pays. Nothing was paid.`);
   if (core.started(bill)) throw new Refusal(`${url.host} sent a bill that was paid before. Nothing was paid.`);
 }
 function above({ price }: Bill, max: string) {
   const asks = amountOf(price), most = amountOf(max);
   return asks.symbol !== most.symbol || asks.value > most.value;
 }
+function notAbove({ url }: At, bill: Bill, max: string | undefined) {
+  if (max !== undefined && above(bill, max)) throw new Refusal(`${url.host} asks for ${bill.price}, you agreed to ${max} at most. Nothing was paid.`);
+}
 /** Writes the order down when the price is not above `max`. */
-export function begin({ url, file }: At, asked: Asked, max: string | undefined, old?: Order): Order {
-  if (max !== undefined && above(asked.bill, max)) throw new Refusal(`${url.host} asks for ${asked.bill.price}, you agreed to ${max} at most. Nothing was paid.`);
+export function begin(at: At, asked: Asked & { key: Hex }, max: string | undefined, old?: Order): Order {
+  const { file } = at;
+  notAbove(at, asked.bill, max);
   const order = { ...asked, ...(old ? { old } : {}) };
   core.store.write(file, order);
   return order;
 }
 /** An order that was begun and has not arrived goes on only for somebody who agrees to its price. */
-export async function mustAgree({ bill }: Order, max: string | undefined) {
+export async function mustAgree({ bill }: Asked, max: string | undefined) {
   if ((max === undefined || above(bill, max)) && !(await core.arrived(bill))) throw new Refusal(`This order was begun and is not paid yet. To go on, say the price again: --max "${bill.price}"`);
 }
 /** Pays an order, or goes on with it. The receipt that comes back is the one for the seller, ours lies in the folder. */
-export async function payFor({ url, file }: At, { bill, old }: Order, { link, on }: Pick<Purchase, "link" | "on">): Promise<Receipt> {
+export async function payFor({ url, file }: Pick<At, "url" | "file">, { bill, key, old }: Order, { link, on }: Pick<Purchase, "link" | "on">): Promise<Receipt> {
   const { store } = core;
   on?.({ step: "bill", bill });
-  const receipt = await core.settle(bill, { shop: url.origin, ...(link ? { link } : {}) }).catch((e: Error) => {
+  const receipt = await core.settle(bill, { shop: url.origin, ...(link ? { link } : {}), ...(key ? { once: privateKeyToAccount(key) } : {}) }).catch((e: Error) => {
     if (!core.started(bill)) old ? store.write(file, old) : store.remove(file);
     else if (bill.expiresAt < Date.now() / 1000) throw new Refusal(`${e.message} The bill has expired. If "status" shows that the money is still there, delete ${store.path(file)} to order anew.`);
     throw e;
   });
   on?.({ step: "receipt", receipt });
-  return unnamed(receipt);
+  return forSeller(receipt, key);
 }
 export const silent = ({ url, paid }: At, e: Error, payment: boolean) => new Refusal(`${url.host} does not answer: ${(e.cause as Error | undefined)?.message ?? e.message}.${payment ? ` ${paid}` : ""}`);
 /** What was paid for, read to the end. */
@@ -155,14 +172,88 @@ export function keep({ file, goods }: At, bill: Bill, transaction: string, answe
   return done;
 }
 
+// ---- passes ----
+
+type Way = Pick<Purchase, "max" | "link" | "on">;
+/** An open pass for this address whose payment has begun. Asked first, so that no second one is bought. */
+export function openPass({ url, id }: At): Pass | undefined {
+  const pass = passFor(core.store, url, id);
+  return pass && core.started(pass.bill) ? pass : undefined;
+}
+const passLock = <T>({ url }: At, work: () => Promise<T>) => core.store.exclusive(work, passAt(url).lock, 400_000);
+/** Gives the order a number of the open pass. When there is none, `fresh` is bought first, and without it nothing happens. Two orders at once are
+ *  kept apart by the lock, so they never buy two passes and never get one number. */
+export const takeUse = (at: At, { max, link, on }: Way, old?: Order, fresh?: Asked & { key: Hex; path: string }) =>
+  passLock(at, async (): Promise<{ order: Order; pass: Pass; bought: boolean } | undefined> => {
+    const { shop, file } = passAt(at.url), { store } = core;
+    let pass = openPass(at);
+    if (!pass && !fresh) return undefined;
+    if (!pass) {
+      notAbove(at, fresh!.bill, max);
+      store.write(file, (pass = { shop, ...fresh!, uses: {} })); // with its key, before the money leaves
+    } else await mustAgree(pass, max); // somebody began to pay for it, and nobody knows whether that has arrived
+    const bought = !(await core.arrived(pass.bill)), { bill, stamp, key } = pass;
+    const receipt = await payFor({ url: at.url, file }, { bill, key }, { ...(link ? { link } : {}), ...(on && bought ? { on } : {}) });
+    const number = numberFor(pass, at.id)!, request = requestHash(at.asks.method, pass.path + at.url.search, at.asks.body);
+    pass.uses[number] = { order: at.id };
+    store.write(file, pass);
+    const signature = await privateKeyToAccount(key).signTypedData(useTypedData(bill, number, request));
+    const order: Order = { bill, use: { number, request, payment: packPayment(receipt, stamp, { number, signature }) }, ...(old ? { old } : {}) };
+    store.write(at.file, order);
+    return { order, pass, bought };
+  });
+/** Changes our own count, when the pass is still there. */
+const recount = (at: At, bill: Bill, change: (pass: Pass) => void) =>
+  passLock(at, async () => {
+    const pass = core.store.read<Pass | null>(passAt(at.url).file, null);
+    if (pass?.bill.signature !== bill.signature) return undefined;
+    change(pass);
+    savePass(core.store, at.url, pass);
+    return pass;
+  });
+const back = ({ file }: At, { old }: Order) => (old ? core.store.write(file, old) : core.store.remove(file));
+
+/** Sends a request out of a pass until its goods are here. `next` gives the order another number, when the shop has proved that this one is gone. */
+export async function useNow(at: At, order: Order, send: (payment: string) => Promise<Response>, next: () => ReturnType<typeof takeUse>) {
+  for (;;) {
+    const { bill, use } = order, { number, request, payment } = use!;
+    const answer = await send(payment), said = responseIn(answer.headers.get(RESPONSE));
+    if (answer.ok) {
+      const bytes = await goodsIn(at, answer), { transaction } = core.entryOf(bill)!;
+      const done = keep(at, bill, transaction!, answer, bytes);
+      const pass = await recount(at, bill, (p) => (p.uses[number] = { order: at.id, done: true }));
+      return { bill, done, bytes, answer, pass };
+    }
+    const proof = said.errorReason === "use_taken" ? said.use : undefined;
+    if (proof && proof.request !== request && (await useSigned(bill, number, proof.request, proof.signature))) {
+      // Our own signature under this number for something else: our folder is older than the pass, or the key was used on another machine.
+      drop(answer);
+      await recount(at, bill, (p) => (p.uses[number] = { order: "", done: true }));
+      back(at, order);
+      const taken = await next();
+      if (!taken) throw new Refusal(`All ${bill.uses} requests of this pass were used, ${at.url.host} has shown our signatures. Nothing new was paid. Run the same command again to buy a new pass.`);
+      order = taken.order;
+      continue;
+    }
+    const why = `${at.url.host} ${await words(answer)}.`;
+    if (said.errorReason === "work_failed") {
+      const pass = await recount(at, bill, (p) => delete p.uses[number]);
+      back(at, order);
+      throw new Refusal(`${why} Nothing new was paid, and this request was not counted.${pass ? ` ${counted(pass)}.` : ""}`);
+    }
+    const file = passAt(at.url).file;
+    throw new Refusal(`${why} But the pass is paid and by our count this is number ${number} of ${bill.uses}. Nothing new was paid. The same command tries again. The shop has signed for ${bill.uses} requests, and to say that a number was used it must show our signature: ${core.receiptFile(bill)} holds that bill and proves the payment. To buy a new pass delete ${core.store.path(file)} and ${core.store.path(at.file)}.`);
+  }
+}
+
 export async function buy(address: string, { data, max, again, link, on }: Purchase = {}) {
   const at = orderAt(address, data), { url, id, file, goods } = at, { store } = core;
   if (max !== undefined) amountOf(max);
-  const send = (payment?: string) =>
+  const send = (payment?: string, payer?: Address) =>
     fetch(url, {
       method: data === undefined ? "GET" : "POST",
       ...(data === undefined ? {} : { body: data }),
-      headers: { ...(data === undefined ? {} : { "content-type": "text/plain; charset=utf-8" }), ...(payment ? { [PAYMENT]: payment } : { connection: "close" }) }, // proving takes seconds, and by then a shop has often closed the first connection: the receipt needs a new one
+      headers: { ...(data === undefined ? {} : { "content-type": "text/plain; charset=utf-8" }), ...(payer ? { [PAYER]: payer } : {}), ...(payment ? { [PAYMENT]: payment } : { connection: "close" }) }, // proving takes seconds, and by then a shop has often closed the first connection: the receipt needs a new one
       redirect: "error",
       signal: AbortSignal.timeout(payment ? PATIENCE : 30_000),
     }).catch((e: Error) => {
@@ -178,8 +269,19 @@ export async function buy(address: string, { data, max, again, link, on }: Purch
       return bought(old);
     }
 
+    const way = { ...(max === undefined ? {} : { max }), ...(link ? { link } : {}), ...(on ? { on } : {}) };
+    const throughPass = async ({ order, bought }: { order: Order; bought: boolean }) => {
+      const { bill, done, pass } = await useNow(at, order, send, () => takeUse(at, way, order.old));
+      const privacy = [bought ? core.toldBy(bill) : "", passPrivacy(bill)].filter(Boolean).join(" ");
+      const count = `${pass ? counted(pass) : `Pass: all ${bill.uses} used`}${bought ? "" : ", nothing new was paid"}.${pass ? ` ${lasting(pass)}` : ""}`;
+      return { paid: true, pass: count, ...receiptOf(bill), transaction: done.transaction, privacy, ...shown(store.path(goods), done.type) };
+    };
+    if (order?.use) return throughPass({ order, bought: false });
     if (!order) {
-      const answer = await send();
+      const open = openPass(at) && (await takeUse(at, way, old));
+      if (open) return throughPass(open);
+      const once = newKey();
+      const answer = await send(undefined, once.address);
       if (answer.ok) {
         const { bytes, whole } = await readUpTo(answer, MOST_GOODS);
         if (!whole) throw new Refusal("The answer is larger than 10 MB.");
@@ -190,12 +292,15 @@ export async function buy(address: string, { data, max, again, link, on }: Purch
       if (answer.status !== 402) throw new Refusal(`${url.host} ${await words(answer)}`);
       const asked = billFrom(answer.headers.get(REQUIRED));
       drop(answer);
-      mustBeNew(at, asked);
+      mustBeNew(at, asked, once.address);
+      const { uses } = asked.bill;
       if (max === undefined) {
-        const terms = await core.pay(asked.bill, false, { shop: url.origin });
-        return { ...terms, next: `Nothing was paid. To buy, say the highest price you agree to: --max "${asked.bill.price}"${"needsLink" in terms ? " and --link" : ""}` };
+        const terms = await core.pay(asked.bill, false, { shop: url.origin, once: privateKeyToAccount(once.key) });
+        return { ...terms, ...(uses ? { pass: `One payment for ${uses} requests to this address. ${passPrivacy(asked.bill)}` } : {}), next: `Nothing was paid. To buy, say the highest price you agree to: --max "${asked.bill.price}"${"needsLink" in terms ? " and --link" : ""}` };
       }
-      order = begin(at, asked, max, old);
+      const { key } = once;
+      if (uses) return throughPass((await takeUse(at, way, old, { ...asked, key, path: pathIn(answer.headers.get(REQUIRED), url.pathname) }))!);
+      order = begin(at, { ...asked, key }, max, old);
     } else await mustAgree(order, max);
     const { bill, stamp } = order;
     const receipt = await payFor(at, order, { ...(link ? { link } : {}), ...(on ? { on } : {}) });

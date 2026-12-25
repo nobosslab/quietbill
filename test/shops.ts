@@ -12,7 +12,7 @@ const { packRequired, PAYMENT, REQUIRED } = await import("../src/x402.ts");
 let n = 1;
 export const honest = async (p: any) => { const tx = hash(++n + 500); land(tx, outputsOf(p), p.recipient.hint); return { spentNullifiersConfirmed: true, txReceipt: { txHash: tx } }; };
 export const closers: (() => void)[] = [];
-beforeEach(() => { reset(); w.notes = [1, 2, 3].map((i) => note(20n * E15, i)); w.relay = honest; for (const d of ["orders", "sold", "quotes", "bills.json"]) rmSync(join(home, d), { recursive: true, force: true }); });
+beforeEach(() => { reset(); w.notes = [1, 2, 3].map((i) => note(20n * E15, i)); w.relay = honest; for (const d of ["orders", "passes", "sold", "quotes", "bills.json"]) rmSync(join(home, d), { recursive: true, force: true }); });
 after(() => { closers.forEach((c) => c()); rmSync(home, { recursive: true, force: true }); });
 
 export async function serve(handler: RequestListener, path = "/turn") {

@@ -5,7 +5,7 @@ import { createWalletClient, formatUnits, getAddress, http, isAddress, isAddress
 import type { Address, Hex, PrivateKeyAccount } from "viem";
 import { DEPOSIT_RATE_HEADROOM_PPM } from "@0xbow/privacy-pools-v2-sdk";
 import type { Note, PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
-import { billSigned, billTypedData, MAX_TEXT, onKnownPool, readBill, readReceipt, receiptTypedData, Refusal } from "./bill.ts";
+import { billSigned, billTypedData, MAX_TEXT, onKnownPool, ownerTypedData, readBill, readReceipt, receiptTypedData, Refusal } from "./bill.ts";
 import type { Bill, PaidNote, Receipt, Statement, Terms } from "./bill.ts";
 import { CHAIN_ID, ENTRYPOINT, EXPLORER, LAST_MINUTES, POOL, RELAY, symbolOf, TOKENS, units, USDT, YIELD_ROUTER } from "./chain.ts";
 import type { Symbol } from "./chain.ts";
@@ -17,6 +17,7 @@ import type { Entry, Limits } from "./limits.ts";
 import { asp, chainClient, Circuits, openSession, openWallet, relayer, relayers } from "./pool.ts";
 import type { Wallet } from "./pool.ts";
 import { dropOldQuotes, paidQuotes, requestOf } from "./quotes.ts";
+import { counted, lasting, openPasses } from "./pass.ts";
 import { Store } from "./store.ts";
 
 export const store = new Store();
@@ -189,7 +190,7 @@ export const status = () =>
     const [list] = await Promise.all([listed(), discover(s)]);
     const notes = (await notesOf(s)).filter((n) => STATES[n.status]);
     const mine = await mineOf(s, account), known = seenBy(store.payments(), list, mine);
-    const limits = store.read<Limits | null>("limits.json", null);
+    const limits = store.read<Limits | null>("limits.json", null), passes = openPasses(store).filter((p) => started(p.bill));
     const total = (symbol: Symbol, state: string) =>
       notes.filter((n) => symbolOf(n.tokenId) === symbol && n.status === state).reduce((sum, n) => sum + BigInt(n.value), 0n);
     const money = async (symbol: Symbol) => ({
@@ -203,6 +204,7 @@ export const status = () =>
       BNB: await money("BNB"),
       USDT: await money("USDT"),
       notes: notes.map((n) => ({ amount: units(n.value, n.tokenId), state: STATES[n.status], since: iso(Number(n.createdAtBlock)), privacy: seenInWords(known(n.label)) })),
+      ...(passes.length ? { passes: passes.map((p) => ({ shop: p.shop, for: p.bill.text, used: `${counted(p)}. ${lasting(p)}` })) } : {}),
       ...(limits ? { rules: rulesOf(limits) } : {}),
     };
   });
@@ -220,7 +222,7 @@ export interface BillOptions {
 
 const fileName = (b: Bill, kind: string) => `${b.number.replace(/[^A-Za-z0-9_-]/g, "_")}-${b.request.tag.slice(-8)}.${kind}.json`;
 
-type Wording = Pick<Terms, "text" | "price" | "issuedAt" | "expiresAt"> & { token: Address; amount: bigint; payer?: Address; number?: string };
+type Wording = Pick<Terms, "text" | "price" | "issuedAt" | "expiresAt" | "uses" | "usesUntil"> & { token: Address; amount: bigint; payer?: Address; number?: string };
 export async function signBill(account: PrivateKeyAccount, r: Pick<PaymentRequest, "paymentId" | "noteAddressHashes" | "tag" | "paymentPubKey">, w: Wording): Promise<Bill> {
   const terms: Terms = {
     type: "quietbill",
@@ -237,6 +239,7 @@ export async function signBill(account: PrivateKeyAccount, r: Pick<PaymentReques
     amount: w.amount.toString(),
     issuedAt: w.issuedAt,
     expiresAt: w.expiresAt,
+    ...(w.uses === undefined ? {} : { uses: w.uses, usesUntil: w.usesUntil! }),
     request: { paymentId: r.paymentId, noteAddressHashes: r.noteAddressHashes, tag: r.tag, paymentPubKey: r.paymentPubKey },
   };
   return readBill({ ...terms, signature: await account.signTypedData(billTypedData(terms)) });
@@ -414,9 +417,11 @@ export interface PayOptions {
   link?: boolean;
   /** The web address that sent the bill. */
   shop?: string;
+  /** The key made for this purchase. The bill may name it as its payer, and then it signs the receipt. */
+  once?: PrivateKeyAccount;
 }
 /** `file` is the parsed JSON of a bill. Without `send` nothing leaves this machine except a question for the fee. */
-export const pay = (file: unknown, send: boolean, { out, link, shop }: PayOptions = {}) =>
+export const pay = (file: unknown, send: boolean, { out, link, shop, once }: PayOptions = {}) =>
   store.locked(async () => {
     const b = readBill(file);
     const symbol = symbolOf(b.token);
@@ -428,9 +433,9 @@ export const pay = (file: unknown, send: boolean, { out, link, shop }: PayOption
     const ledger = store.payments();
     const before = ledger.find((e) => e.id === id);
     const account = store.account();
-    if (b.payer && !isAddressEqual(b.payer, account.address)) throw new Refusal(`This bill is for ${b.payer}, not for this wallet.`);
+    if (b.payer && !isAddressEqual(b.payer, account.address) && !(once && isAddressEqual(b.payer, once.address))) throw new Refusal(`This bill is for ${b.payer}, not for this wallet.`);
     if (before?.state === "done") throw new Refusal(`Bill ${b.number} is already paid. The receipt is ${before.receipt}.`);
-    if (before && (await landed(before.outputs))) return { paid: true, ...summary(b), ...(await finish(account, b, before, undefined, out)) };
+    if (before && (await landed(before.outputs))) return { paid: true, ...summary(b), ...(await finish(account, b, before, undefined, out, once)) };
     const time = await chainTime();
     if (time >= b.expiresAt) throw new Refusal(`Bill ${b.number} expired ${iso(b.expiresAt)}. Ask for a new one.`);
     if (time + LAST_MINUTES >= b.expiresAt) throw new Refusal(`Bill ${b.number} expires ${iso(b.expiresAt)}, in less than ten minutes. The payment could land too late. Ask for a new one.`);
@@ -452,7 +457,7 @@ export const pay = (file: unknown, send: boolean, { out, link, shop }: PayOption
     await mustBeRegistered(s);
     const [list] = await Promise.all([listed(), discover(s)]);
     // The first attempt may have landed while we were reading the notes. So the chain is asked after that, not before.
-    if (before && (await landed(before.outputs))) return { paid: true, ...summary(b), ...(await finish(account, b, before, undefined, out)) };
+    if (before && (await landed(before.outputs))) return { paid: true, ...summary(b), ...(await finish(account, b, before, undefined, out, once)) };
     const { active, again } = await spendable(s, symbol, before);
     const mine = await mineOf(s, account), cover = coverOf(list, mine, b.token), known = seenBy(ledger, list, mine, { to: b.payee, ...(shop ? { shop } : {}) });
     // With the notes of a first attempt nothing new can be told, and it may be on its way already. So the rules are not asked again.
@@ -509,10 +514,10 @@ export const pay = (file: unknown, send: boolean, { out, link, shop }: PayOption
         throw new Refusal(`The payment is not on the chain. ${problem} Run the same command again: it uses the same notes, so nothing can be paid twice.`.replace("  ", " "));
       await new Promise((r) => setTimeout(r, 2000));
     }
-    return { paid: true, ...show(), ...(await finish(account, b, entry, sent, out)) };
+    return { paid: true, ...show(), ...(await finish(account, b, entry, sent, out, once)) };
   });
 
-const entryOf = (b: Bill) => store.payments().find((e) => e.id === BigInt(b.request.paymentId).toString());
+export const entryOf = (b: Bill) => store.payments().find((e) => e.id === BigInt(b.request.paymentId).toString());
 /** Whether paying this bill has begun, so that the money may have left. */
 export const started = (b: Bill) => entryOf(b) !== undefined;
 
@@ -532,7 +537,7 @@ export async function settle(b: Bill, options: PayOptions = {}): Promise<Receipt
   return readReceipt(readJson(entryOf(b)!.receipt!));
 }
 
-async function finish(account: PrivateKeyAccount, b: Bill, entry: Entry, said: Hex | undefined, out?: string) {
+async function finish(account: PrivateKeyAccount, b: Bill, entry: Entry, said: Hex | undefined, out?: string, once?: PrivateKeyAccount) {
   // The relayer may name a wrong transaction, and anybody who has the bill can send a note of nothing with its tag.
   let transaction = said && (await made(said, entry.outputs)) ? said : undefined;
   if (!transaction) for (const hash of await findPayments(b.request.tag)) if (await made(hash, entry.outputs)) transaction = hash;
@@ -546,7 +551,13 @@ async function finish(account: PrivateKeyAccount, b: Bill, entry: Entry, said: H
     notes: entry.outputs,
     transaction,
   };
-  const receipt: Receipt = { ...statement, signature: await account.signTypedData(receiptTypedData(statement)) };
+  let receipt: Receipt;
+  if (once && b.payer && isAddressEqual(b.payer, once.address)) {
+    // The key made for this purchase paid. In our own copy it and the wallet say that they belong together, the seller never gets that part.
+    statement.payer = once.address;
+    const both = ownerTypedData(statement, account.address);
+    receipt = { ...statement, signature: await once.signTypedData(receiptTypedData(statement)), owner: { wallet: account.address, signature: await account.signTypedData(both), payerSignature: await once.signTypedData(both) } };
+  } else receipt = { ...statement, signature: await account.signTypedData(receiptTypedData(statement)) };
   const file = store.write(`receipts/${fileName(b, "receipt")}`, receipt);
   const { ok } = await check(receipt, { rpc: chain.transport.url });
   // Paid is paid, also when the check is not good. Only then the same command looks again.

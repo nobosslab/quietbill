@@ -21,12 +21,14 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         take money out of the pool to any address
   rescue [--waiting] [--send]           take back, in public, deposits that the pool refused;
                                         with --waiting also those it has not decided on
-  sell PRICE --for TEXT --run COMMAND [--port N] [--minutes N] [--token T]
+  sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token T]
                                         sell what a command prints, over http: 402, a bill, then the goods;
-                                        the buyer's text goes to its standard input
+                                        the buyer's text goes to its standard input; with --uses one payment of
+                                        PRICE is a pass for N requests, good for --days, 30 if you do not say
   buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]
                                         buy from such an address, --max is the highest price; without it
-                                        only the terms are shown; --again repeats an old purchase
+                                        only the terms are shown; --again repeats an old purchase; an open
+                                        pass for this address is used first, and that costs nothing new
   live FILE                             a counter for a web page: visitors type a sentence, one agent of ours
                                         buys its translation from another; limits are in FILE, see live.json
   mcp                                   the same for an agent, as an MCP server over stdio
@@ -56,7 +58,8 @@ function showCheck(r: Result): string {
   const lines = r.lines.map((l) =>
     [`${mark[l.state]} ${l.title}: ${l.detail}`, ...(l.state === "pass" ? [`          proves: ${l.proves}`, ...(l.provesNot ? [`          not:    ${l.provesNot}`] : [])] : [])].join("\n"),
   );
-  const last = r.ok ? "The receipt is good." : r.lines.some((l) => l.state === "fail") ? "DO NOT TRUST THIS RECEIPT." : "NOT CHECKED TO THE END.";
+  const who = { wallet: "", named: " It proves that the address in the bill paid, not whose address it is.", open: " But its bill names no payer: whoever has the file could have signed as the payer." };
+  const last = r.ok ? `The receipt is good.${who[r.payer ?? "open"]}` : r.lines.some((l) => l.state === "fail") ? "DO NOT TRUST THIS RECEIPT." : "NOT CHECKED TO THE END.";
   return [...lines, "", last].join("\n");
 }
 
@@ -66,7 +69,7 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
-      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" },
+      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" },
     },
   });
   const [command, ...args] = positionals;
@@ -129,8 +132,10 @@ async function main(argv: string[]): Promise<number> {
       break;
     case "sell": {
       if (!v.for || !v.run) throw new Refusal("What do you sell? Add --for TEXT and --run COMMAND.");
-      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes) }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
-      console.log(`Selling "${v.for}" for ${args[0]} ${token} at ${shop.url}\nIt answers only on this machine. Put it behind a web server with https to sell to others.`);
+      if (v.days !== undefined && v.uses === undefined) throw new Refusal("--days says how long a pass lasts. Add --uses N, or leave it out.");
+      const pass = v.uses === undefined ? {} : { uses: Number(v.uses), ...(v.days === undefined ? {} : { days: Number(v.days) }) };
+      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes), ...pass }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
+      console.log(`Selling ${v.uses === undefined ? "" : `passes for ${v.uses} requests, `}"${v.for}" for ${args[0]} ${token} at ${shop.url}\nIt answers only on this machine. Put it behind a web server with https to sell to others.`);
       return new Promise(() => {}); // until somebody stops it
     }
     case "buy": {

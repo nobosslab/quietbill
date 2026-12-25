@@ -30,7 +30,11 @@ export interface Terms {
   /** Smallest units of `token`, decimal. */
   amount: string;
   issuedAt: number;
+  /** Until when it can be paid. */
   expiresAt: number;
+  /** A pass: one payment for so many requests, until `usesUntil`. Every request is signed by `payer`, so a pass always names one. */
+  uses?: number;
+  usesUntil?: number;
   request: Request;
 }
 export type Bill = Terms & { signature: Hex };
@@ -51,9 +55,19 @@ export interface Statement {
   notes: PaidNote[];
   transaction: Hex;
 }
-export type Receipt = Statement & { signature: Hex };
+/** Whose purchase it was. The payer in the bill is then a key made for this one purchase, and only the owner's own copy of the receipt has this part.
+ *  Wallet and key sign the same sentence: without the wallet anybody could be named, without the key anybody could name himself. */
+export interface Owner {
+  wallet: Address;
+  /** By the wallet. */
+  signature: Hex;
+  /** By the payer. */
+  payerSignature: Hex;
+}
+export type Receipt = Statement & { signature: Hex; owner?: Owner };
 
 export const MAX_TEXT = 500;
+export const MOST_USES = 10_000;
 const FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 
 const domain = (chainId: number, pool: Address) =>
@@ -78,6 +92,8 @@ export function billTypedData(b: Terms) {
         { name: "noteAddressHashes", type: "uint256[]" },
         { name: "tag", type: "uint256" },
         { name: "paymentPubKey", type: "uint256" },
+        // Only in a pass. So all other bills are signed as they always were, and nobody can turn one kind into the other.
+        ...(b.uses === undefined ? [] : ([{ name: "uses", type: "uint256" }, { name: "usesUntil", type: "uint256" }] as unknown as [])),
       ],
     },
     message: {
@@ -94,9 +110,12 @@ export function billTypedData(b: Terms) {
       noteAddressHashes: b.request.noteAddressHashes.map(BigInt),
       tag: BigInt(b.request.tag),
       paymentPubKey: BigInt(b.request.paymentPubKey),
+      ...((b.uses === undefined ? {} : { uses: BigInt(b.uses), usesUntil: BigInt(b.usesUntil ?? 0) }) as {}),
     },
   } as const;
 }
+/** What the text of a pass begins with, so that the one who signs or reads it sees the same numbers as the program. */
+export const passWords = (uses: number, until: number) => `${uses} requests until ${new Date(until * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC: `;
 
 export function receiptTypedData(r: Statement) {
   return {
@@ -132,6 +151,36 @@ export function receiptTypedData(r: Statement) {
   } as const;
 }
 
+export function ownerTypedData(r: Statement, wallet: Address) {
+  return {
+    domain: domain(r.pool.chainId, r.pool.poolAddress),
+    primaryType: "Owner",
+    types: {
+      Owner: [
+        { name: "wallet", type: "address" },
+        { name: "payer", type: "address" },
+        { name: "receipt", type: "bytes32" },
+      ],
+    },
+    message: { wallet, payer: r.payer, receipt: hashTypedData(receiptTypedData(r)) },
+  } as const;
+}
+/** One request out of a pass. `request` is the hash of what is asked for, see `requestHash` in x402.ts. */
+export function useTypedData(b: Terms, number: number, request: Hex) {
+  return {
+    domain: domain(b.chainId, b.pool),
+    primaryType: "Use",
+    types: {
+      Use: [
+        { name: "bill", type: "bytes32" },
+        { name: "number", type: "uint256" },
+        { name: "request", type: "bytes32" },
+      ],
+    },
+    message: { bill: hashTypedData(billTypedData(b)), number: BigInt(number), request },
+  } as const;
+}
+
 const signedBy = async (who: Address, data: Parameters<typeof recoverTypedDataAddress>[0]) => {
   try {
     return isAddressEqual(await recoverTypedDataAddress(data), who);
@@ -141,6 +190,9 @@ const signedBy = async (who: Address, data: Parameters<typeof recoverTypedDataAd
 };
 export const billSigned = (b: Bill) => signedBy(b.payee, { ...billTypedData(b), signature: b.signature });
 export const receiptSigned = (r: Receipt) => signedBy(r.payer, { ...receiptTypedData(r), signature: r.signature });
+export const ownerSigned = async (r: Receipt, { wallet, signature, payerSignature }: Owner) =>
+  (await signedBy(wallet, { ...ownerTypedData(r, wallet), signature })) && (await signedBy(r.payer, { ...ownerTypedData(r, wallet), signature: payerSignature }));
+export const useSigned = async (b: Bill, number: number, request: Hex, signature: Hex) => b.payer !== undefined && signedBy(b.payer, { ...useTypedData(b, number, request), signature });
 
 // ---- reading files that came from somebody else ----
 
@@ -181,6 +233,10 @@ function time(v: unknown, name: string): number {
   if (typeof v !== "number" || !Number.isSafeInteger(v) || v <= 0 || v > 4_102_444_800) return bad(`${name} is not a time before the year 2100`);
   return v;
 }
+function count(v: unknown, name: string): number {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 2 || v > MOST_USES) return bad(`${name} must be 2 to ${MOST_USES}`);
+  return v;
+}
 function list(v: unknown, name: string): unknown[] {
   if (!Array.isArray(v) || v.length < 1 || v.length > 5) return bad(`${name} must have 1 to 5 entries`);
   return v;
@@ -191,7 +247,7 @@ function distinct(values: Hex[], name: string) {
 
 export function readBill(v: unknown): Bill {
   const keys = ["type", "version", "chainId", "pool", "number", "text", "price", "payee", "payer", "token", "amount"];
-  const b = object(v, "the bill", [...keys, "issuedAt", "expiresAt", "request", "signature"]);
+  const b = object(v, "the bill", [...keys, "issuedAt", "expiresAt", "uses", "usesUntil", "request", "signature"]);
   if (b.type !== "quietbill" || b.version !== 1) bad("this is not a Quiet Bill, version 1");
   const r = object(b.request, "request", ["paymentId", "noteAddressHashes", "tag", "paymentPubKey"]);
   const bill: Bill = {
@@ -208,6 +264,7 @@ export function readBill(v: unknown): Bill {
     amount: amount(b.amount, "amount"),
     issuedAt: time(b.issuedAt, "issuedAt"),
     expiresAt: time(b.expiresAt, "expiresAt"),
+    ...(b.uses === undefined && b.usesUntil === undefined ? {} : { uses: count(b.uses, "uses"), usesUntil: time(b.usesUntil, "usesUntil") }),
     request: {
       paymentId: field(r.paymentId, "paymentId"),
       noteAddressHashes: list(r.noteAddressHashes, "noteAddressHashes").map((h) => field(h, "noteAddressHash")),
@@ -218,6 +275,13 @@ export function readBill(v: unknown): Bill {
   };
   distinct(bill.request.noteAddressHashes, "noteAddressHashes");
   if (bill.payer === zeroAddress) bad("the payer is the empty address"); // it would sign like an open bill
+  if (bill.uses !== undefined) {
+    if (!bill.payer) bad("a pass must name its payer, who signs every request");
+    if (bill.usesUntil! < bill.expiresAt) bad("the pass ends before its bill does");
+    // As with the price below: the text must not promise something else than the numbers that count.
+    const said = passWords(bill.uses, bill.usesUntil!);
+    if (!bill.text.startsWith(said)) bad(`the text of this pass must begin with "${said.trim()}"`);
+  }
   // The payee finds the payment by this tag. With a wrong one the money would arrive and nobody would notice.
   if (poseidon1([bill.request.paymentId]) !== BigInt(bill.request.tag)) bad("the tag does not belong to the paymentId");
   // The price in words must not say something else than the amount. USDT shares are compared with the rate, when paying and when checking.
@@ -229,7 +293,7 @@ export function readBill(v: unknown): Bill {
 }
 
 export function readReceipt(v: unknown): Receipt {
-  const r = object(v, "the receipt", ["type", "version", "pool", "bill", "payer", "notes", "transaction", "signature"]);
+  const r = object(v, "the receipt", ["type", "version", "pool", "bill", "payer", "notes", "transaction", "signature", "owner"]);
   if (r.type !== "quietbill-receipt" || r.version !== 1) bad("this is not a Quiet Bill receipt, version 1");
   const pool = object(r.pool, "pool", ["chainId", "poolAddress"]);
   const receipt: Receipt = {
@@ -251,6 +315,10 @@ export function readReceipt(v: unknown): Receipt {
     transaction: hex(r.transaction, "transaction"),
     signature: hex(r.signature, "signature", 65),
   };
+  if (r.owner !== undefined) {
+    const o = object(r.owner, "owner", ["wallet", "signature", "payerSignature"]);
+    receipt.owner = { wallet: address(o.wallet, "owner.wallet"), signature: hex(o.signature, "owner.signature", 65), payerSignature: hex(o.payerSignature, "owner.payerSignature", 65) };
+  }
   distinct(receipt.notes.map((n) => n.noteAddressHash), "noteAddressHash");
   return receipt;
 }
