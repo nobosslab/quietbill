@@ -9,22 +9,27 @@ import {
   RelayerChainDetailsSchema, RelayerInteractor, AddressSchema, relayerInfoFromDetails,
 } from "@0xbow/privacy-pools-v2-sdk";
 import type { EvmPoolSession, Hash, ICircuitArtifacts, ILogger, LeafCacheSeed, RelayerInfo } from "@0xbow/privacy-pools-v2-sdk";
-import { concat, createPublicClient, createWalletClient, http, isAddressEqual, keccak256, toBytes, toHex } from "viem";
-import type { Address, Hex, PrivateKeyAccount } from "viem";
+import { concat, createPublicClient, createWalletClient, fallback, http, isAddressEqual, keccak256, toBytes, toHex } from "viem";
+import type { Address, Hex, PrivateKeyAccount, PublicClient, Transport } from "viem";
 import { bsc } from "viem/chains";
 import { Refusal } from "./bill.ts";
 import {
-  ASP_REGISTRY, CHAIN_ID, DEPLOY_BLOCK, ENTRYPOINT, KEYSTORE, POOL, RELAY, RELAY_SWAPS, RPC, TOKENS, USDT, YIELD_ROUTER, YIELD_ZAP,
+  ASP_REGISTRY, CHAIN_ID, DEPLOY_BLOCK, ENTRYPOINT, KEYSTORE, POOL, RELAY, RELAY_SWAPS, RPC, RPC_OLD, TOKENS, USDT, YIELD_ROUTER, YIELD_ZAP,
 } from "./chain.ts";
 import type { Store } from "./store.ts";
 
 export const settings = {
   rpc: process.env.QUIETBILL_RPC ?? RPC,
+  /** The node that the owner has named, if any. */
+  own: process.env.QUIETBILL_RPC,
   asp: process.env.QUIETBILL_ASP ?? "https://api-v2.0xbow.io",
   relayer: process.env.QUIETBILL_RELAYER ?? "https://relayer-v2-prod-149184580131.us-east1.run.app",
 };
 
-export const chainClient = () => createPublicClient({ chain: bsc, transport: http(settings.rpc, { timeout: 20_000 }) });
+/** The public node refuses everything for some seconds now and then (403). Single questions then go to BNB Chain's own node. The newest block and the
+ *  events come from one and the same, or a node that is behind would hide the last payments. A node that the owner has named stays the only one. */
+export const chainClient = (): PublicClient<Transport, typeof bsc> => createPublicClient({ chain: bsc, transport: settings.own ? http(settings.own, { timeout: 20_000 })
+  : fallback([http(RPC, { timeout: 20_000 }), http(RPC_OLD, { timeout: 20_000, methods: { exclude: ["eth_blockNumber", "eth_getLogs"] } })]) });
 
 // ---- circuits ----
 
@@ -187,6 +192,8 @@ export const relayers = new RelayerInteractor({
 
 export async function relayer(): Promise<RelayerInfo> {
   const answer = await fetch(`${settings.relayer}/v1/details/evm/${CHAIN_ID}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+  // Google, where it runs, turns most of Tor's addresses away.
+  if (answer?.status === 403) throw new Refusal(`The relayer refuses this internet address (403). Nothing was sent.${process.env.QUIETBILL_PROXY ? " It turns most Tor exits away. Every HTTPTunnelPort in torrc has an exit of its own, so try another port." : ""}`);
   if (!answer?.ok) throw new Refusal("The relayer does not answer. Nothing was sent.");
   const details = RelayerChainDetailsSchema.parse(await answer.json());
   const { relay, poolVault, entrypoint } = details.contracts;

@@ -36,10 +36,14 @@ The first proof downloads its circuit (about 20 MB for a payment) and compares i
 ## Hide your internet address
 
 ```
-export QUIETBILL_PROXY=http://127.0.0.1:9080     # a proxy that knows CONNECT. For Tor: HTTPTunnelPort 9080 in torrc
+export QUIETBILL_PROXY=http://127.0.0.1:9080     # a proxy that knows CONNECT
 ```
 
-Then the command and the MCP server send everything through it: to the seller, the relayer, the screening service, the chain node and the server with the circuit files. The proxy looks up the names too. Only addresses on this machine go directly. When the proxy is gone, nothing goes out: a [test](test/proxy.test.ts) watches every connection of the process. We have tried it with a plain proxy and the real servers, not with a purchase through Tor. One of them may refuse Tor's addresses, then nothing is paid.
+Then the command and the MCP server send everything through it: to the seller, the relayer, the screening service, the chain node and the server with the circuit files. The proxy looks up the names too. Only addresses on this machine go directly. When the proxy is gone, nothing goes out: a [test](test/proxy.test.ts) watches every connection of the process. We have tried it with a plain proxy and the real servers.
+
+Without `QUIETBILL_RPC` the chain node is a free public one, and BNB Chain's own answers single questions when that one refuses.
+
+**Tor works badly for payments.** On December 25, 2026 we asked every server through 40 ways out of Tor. Sellers, screening, chain nodes and circuit files answered. The relayer runs at Google, which refused 36 of the 40. Then the command says so before anything is sent. If you want to try: give `torrc` several lines `HTTPTunnelPort 9080`, `HTTPTunnelPort 9081` and so on, each has a way out of its own, and go through the ports. We have not bought anything that way.
 
 The seller still sees when you ask, and requests from one deposit still share its label. In a program of your own set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` before Node starts, `quietbill()` says so when they are missing.
 
@@ -104,7 +108,7 @@ Tested with version 2.35.0. Types come with the package. Goods arrive whole, up 
 
 ## The tests
 
-`npm run test:offline` plays 138 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
+`npm run test:offline` plays 141 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
 
 `npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours.
 

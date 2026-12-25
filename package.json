@@ -26,7 +26,7 @@
     "check-types": "tsc",
     "lib": "rm -rf lib && tsc -p tsconfig.build.json",
     "test": "node --experimental-test-module-mocks --test --test-concurrency=1 test/*.test.ts",
-    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/payer.test.ts test/pass.test.ts test/x402-client.test.ts test/cover.test.ts test/nodes.test.ts test/live.test.ts test/market.test.ts test/crowd.test.ts test/package.test.ts test/proxy.test.ts",
+    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/payer.test.ts test/pass.test.ts test/x402-client.test.ts test/cover.test.ts test/nodes.test.ts test/live.test.ts test/market.test.ts test/crowd.test.ts test/package.test.ts test/proxy.test.ts test/servers.test.ts",
     "story": "node test/story.ts",
     "live": "node test/live.ts"
   },

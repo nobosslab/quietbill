@@ -60,7 +60,7 @@ globalThis.fetch = (async (u: any, o: any) => {
   return new Response(JSON.stringify(Array.isArray(b) ? await Promise.all(b.map(one)) : await one(b)), { headers: { "content-type": "application/json" } });
 }) as any;
 const client = {
-  chain: undefined, transport: { url: "http://fake" },
+  chain: undefined,
   getGasPrice: async () => 1n, getBlock: async () => ({ timestamp: BigInt(Math.floor(Date.now() / 1000) + w.ahead) }), getBlockNumber: async () => 1n, getLogs: async (q: any) => { if (q.toBlock !== "latest" && q.toBlock > 1n - BigInt(w.behind)) throw new Error("block range extends beyond current head block"); return q.event.name === "Deposited" ? w.logs : []; }, getBalance: async () => 10n ** 18n,
   waitForTransactionReceipt: async () => ({ status: "success", logs: [] }),
   getTransactionReceipt: async ({ hash }: any) => ({ status: "success", blockNumber: 1n, logs: w.txs.get(hash) ?? [] }),
@@ -76,7 +76,7 @@ const real = { ...(await import(P + "pool.ts")) }; // keys, sealed store and bil
 mock.module(P + "pool.ts", { exports: {
   asp: () => ({ getNoteEvents: async () => ({ events: w.noteEvents, lastSyncedBlock: "0x1" }),
     getEventSnapshot: async () => { if (w.deposits === "gone") throw new Error("the ASP is away"); return { snapshotBlockNumber: "0x0", deposits: list(), ragequits: w.ragequits, ...(w.drops ? { drops: w.drops } : {}) }; } }), chainClient: () => client,
-  Circuits: class { async ready() {} }, openWallet: real.openWallet, requestFrom: real.requestFrom, openSession: async () => session, relayer: async () => ({}),
+  Circuits: class { async ready() {} }, openWallet: real.openWallet, requestFrom: real.requestFrom, openSession: async () => session, relayer: async () => ({}), settings: { rpc: "http://fake", own: "http://fake" },
   relayers: { getTransferQuote: async () => ({ feeCommitment: { feeAmount: String(w.fees[Math.min(w.quotes++, w.fees.length - 1)]) } }),
     getWithdrawalQuote: async (_: any, q: any) => ({ feeCommitment: { feeAmount: "1000", amountSent: String(BigInt(q.amount) + 1000n) } }) },
 } });

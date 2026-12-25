@@ -14,7 +14,7 @@ import { coverOf, seenBy, seenInWords, timeInWords, told } from "./cover.ts";
 import type { Cover, Listed, Mine } from "./cover.ts";
 import { checkLimits, pickFor, pickNotes, rulesOf, split } from "./limits.ts";
 import type { Entry, Limits } from "./limits.ts";
-import { asp, chainClient, Circuits, openSession, openWallet, relayer, relayers } from "./pool.ts";
+import { asp, chainClient, Circuits, openSession, openWallet, relayer, relayers, settings } from "./pool.ts";
 import type { Wallet } from "./pool.ts";
 import { dropOldQuotes, paidQuotes, requestOf } from "./quotes.ts";
 import { counted, lasting, openPasses } from "./pass.ts";
@@ -128,7 +128,7 @@ export const deposit = (amountText: string, symbol: Symbol, send: boolean) =>
   });
 
 async function sendAll(account: PrivateKeyAccount, txs: { to: Hex; data: Hex; value: Hex }[]): Promise<Hex> {
-  const wallet = createWalletClient({ account, chain: chain.chain, transport: http(chain.transport.url) });
+  const wallet = createWalletClient({ account, chain: chain.chain, transport: http(settings.rpc) });
   let hash: Hex = "0x";
   for (const tx of txs) {
     const call = { to: tx.to, data: tx.data, value: BigInt(tx.value) };
@@ -571,7 +571,7 @@ async function finish(account: PrivateKeyAccount, b: Bill, entry: Entry, said: H
     receipt = { ...statement, signature: await once.signTypedData(receiptTypedData(statement)), owner: { wallet: account.address, signature: await account.signTypedData(both), payerSignature: await once.signTypedData(both) } };
   } else receipt = { ...statement, signature: await account.signTypedData(receiptTypedData(statement)) };
   const file = store.write(`receipts/${fileName(b, "receipt")}`, receipt);
-  const { ok } = await check(receipt, { rpc: chain.transport.url });
+  const { ok } = await check(receipt, settings.own ? { rpc: settings.own } : {});
   // Paid is paid, also when the check is not good. Only then the same command looks again.
   store.savePayment({ ...entry, state: ok ? "done" : "started", transaction, receipt: file });
   if (out) writeFileSync(out, JSON.stringify(receipt, null, 2) + "\n", { mode: 0o600 });

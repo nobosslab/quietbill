@@ -16,7 +16,7 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 | Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
 | User experience | 20% | [Start a purchase](https://nobosslab.com/quietbill/#counter) or step through a recorded one. For agents it is [one command](MANUAL.md#commands), MCP, or [one more scheme](MANUAL.md#with-the-official-x402-client) in the official x402 client |
 | Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
-| Technical execution | 10% | [Tests](#tests): 164, of them 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
+| Technical execution | 10% | [Tests](#tests): 167, of them 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
 
 ## The problem
 
@@ -100,7 +100,7 @@ The chain still shows the time of a payment, its token, the relayer's fee and th
 | **One deposit for several sellers** | Every receipt carries the label of the deposit it was paid from. A seller recognises a customer who comes back, and sellers who compare see that they share one | A new seller gets a deposit that no other seller has seen, while there is one. When there is none, nothing is paid without `--link`, and with `oneSellerPerDeposit` in `limits.json` not even then. Two shops at one web address count as one seller. The price: a deposit of at least 0.02 BNB for each seller you want to keep apart |
 | **The pool's operator** | It reads the label of every deposit. With a receipt in hand it can tell which deposit paid | Nothing. Show receipts only to people who need them |
 | **Taking money out** | The address, the amount and the time are public. Exactly the sum of a bill, or soon after it, is easy to guess. Ours came 56 seconds after the payment | `withdraw` pays to any fresh address, warns about equal sums and keeps to `othersSinceDeposit`. It does not make you wait after a payment |
-| **Your internet address** | The seller, the relayer, the screening service and the chain node see it. The node is also asked about your wallet and whether the payment has landed, so it can connect the two | Lists of notes, deposits and approvals are loaded whole. `QUIETBILL_RPC` names a node you trust. [`QUIETBILL_PROXY`](MANUAL.md#hide-your-internet-address) sends everything through a proxy, such as Tor's: then none of them sees your address, and without the proxy nothing goes out. It is off until you set it |
+| **Your internet address** | The seller, the relayer, the screening service and the chain node see it. The node is also asked about your wallet and whether the payment has landed, so it can connect the two | Lists of notes, deposits and approvals are loaded whole. `QUIETBILL_RPC` names a node you trust. [`QUIETBILL_PROXY`](MANUAL.md#hide-your-internet-address) sends everything through a proxy: then none of them sees your address, and without the proxy nothing goes out. It is off until you set it. Tor is a poor choice: the relayer's host refused 36 of 40 Tor exits |
 | **Receipts and bills passed on** | Your own copy names your wallet and shows the seller's address, the text and the amount. Whoever has a bill can see on the chain whether and when it was paid | The seller gets a receipt signed with a key made for this purchase, without the part that says whose key it is. `buy` refuses a bill that names anybody but that key |
 | **A pass for many requests** | The seller knows that all requests of one [pass](MANUAL.md#one-payment-for-many-requests) come from one buyer | The public sees one payment instead of 50, so there is no rhythm to watch. If a seller must not connect your requests, buy them one by one, from different deposits |
 | **Refused deposits** | `rescue` publishes the deposit's label. Earlier receipts from it then point to that address too | It says so before it sends anything |
@@ -132,7 +132,7 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 138 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
+`npm run test:offline` plays 141 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
 
 **With real money**, both sides always ours:
 

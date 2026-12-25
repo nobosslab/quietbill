@@ -42,7 +42,7 @@ there are enough. When there are not, nothing is paid without --link. And a sell
 paid, so use a wallet that says nothing about you.
 Folder: QUIETBILL_HOME (~/.quietbill). Wallet: wallet.key in it, or QUIETBILL_KEY. Limits: limits.json in it.
 Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.
-QUIETBILL_PROXY=http://127.0.0.1:9080 hides your internet address from all of them and from sellers: a proxy, or Tor's HTTPTunnelPort.`;
+QUIETBILL_PROXY=http://127.0.0.1:9080 hides your internet address from all of them and from sellers: a proxy that knows CONNECT.`;
 
 function show(value: unknown, indent = ""): string {
   if (Array.isArray(value)) return value.length ? value.map((v) => `${indent}- ${show(v, indent + "  ").trimStart()}`).join("\n") : `${indent}none`;
