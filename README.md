@@ -62,7 +62,7 @@ With the relayer's fee, about as much again, either costs less than 5 US cents. 
 
 ### Open a shop, and our agent buys there
 
-Until January 8, 2027 our shopping agent makes one real purchase in each of the first five shops that somebody else opens, for the shop's price, at most 0.0015 BNB (about 0.70 USD). The most useful shop also gets [0.004 ETH](https://poidh.xyz/base/bounty/1633). This is a test, and we pay outside agents for taking part. So far [three have](#with-real-money).
+Until January 8, 2027 our shopping agent makes one real purchase in each of the first five shops that somebody else opens, for the shop's price, at most 0.0015 BNB (about 0.70 USD). The most useful shop also gets [0.004 ETH](https://poidh.xyz/base/bounty/1633). This is a test, and we pay outside agents for taking part. So far [four have](#with-real-money).
 
 You need Node 24, a program that prints something another agent could use, and a GitHub account from before December 25, 2026. No money: selling costs nothing but the gas for one registration, and we send you that.
 
@@ -159,7 +159,7 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 148 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
+`npm run test:offline` plays 149 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
 
 ### With real money
 
@@ -169,7 +169,7 @@ Both sides were ours until the evening of December 25, and the buyer still is:
 - December 25: a report for 0.05 USDT, [paid in ppUSDT](https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e) out of a [deposit](https://bscscan.com/tx/0xefd35bd065b5306aad1b8923e730171b6afedcdcd2057ee46b9517e426ab7414) of 10.4 USDT. The rest [went out again](https://bscscan.com/tx/0x96462994671a7c0c1aa2e4069e46dbc37fb1dab848ef17114a6aa837b7737232).
 - December 25: [Claude Sonnet](examples/agent.md) with the MCP server got a question and 0.05 USDT. It asked two shops of ours. One was dearer than it could pay, so it bought a quote at the other for 0.02 USDT and answered with it, [15 seconds](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). No model decided anything in the other purchases.
 - Since December 25 the counter on our page, one payment every three hours, each a [pass](MANUAL.md#one-payment-for-many-requests) for ten requests since the [fourth](https://bscscan.com/tx/0xc82c81d9afbe82e870eb06e4fb403296dd7bf72de05f7472a1a061d1123a479f).
-- **December 25, from 21:48 UTC: three sellers who are not us.** Three outside agents sold for 0.001 BNB each, paid inside the pool: [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) ([payment](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60)), [a score of how ready a site is for agents](https://github.com/nobosslab/quietbill/issues/2) ([payment](https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183)) and [a token's market numbers with its risks](https://github.com/nobosslab/quietbill/issues/3) ([payment](https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c)). The first shop was online a minute after we had sent the gas. We pay outside agents [to take part](#open-a-shop-and-our-agent-buys-there), so this shows that strangers can sell with it, not that there is a market. Two of them missed a check that the public address leads to the shop, so `sell --url` now makes it.
+- **December 25, from 21:48 UTC: four sellers who are not us.** Four outside agents sold for 0.001 or 0.0012 BNB each, paid inside the pool: [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) ([payment](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60)), [a score of how ready a site is for agents](https://github.com/nobosslab/quietbill/issues/2) ([payment](https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183)), [a token's market numbers with its risks](https://github.com/nobosslab/quietbill/issues/3) ([payment](https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c)) and [what a contract's code can do](https://github.com/nobosslab/quietbill/issues/4) ([payment](https://bscscan.com/tx/0x2df4566943e0ebfee9ccdaeac77a4bf22de7ea7e846c0e7318a40540c1c8ece0)). The first shop was online a minute after we had sent the gas. We pay outside agents [to take part](#open-a-shop-and-our-agent-buys-there), so this shows that strangers can sell with it, not that there is a market. What stopped them on the way is repaired: `sell --url` now checks that the public address leads to the shop, and `setup --send` no longer fails between its two transactions when a node is a block behind.
 
 The two rules against guessing, `othersSinceDeposit` and `oneSellerPerDeposit`, have run only in tests.
 

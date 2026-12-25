@@ -3,20 +3,23 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createPublicClient, http } from "viem";
-import { patient } from "../src/pool.ts";
+import { createPublicClient, createWalletClient, http, parseTransaction } from "viem";
+import type { Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { bsc } from "viem/chains";
+import { counting, patient } from "../src/pool.ts";
 import { startNodes } from "./nodes.ts";
 
 const closers: (() => void)[] = [];
 after(() => closers.forEach((c) => c()));
 type Reply = { status?: number; error?: string; result?: unknown; never?: boolean };
-async function node(reply: (method: string) => Reply) {
+async function node(reply: (method: string, params: unknown[]) => Reply) {
   let asked = 0;
   const server = createServer(async (req, res) => {
     let raw = "";
     for await (const d of req) raw += d;
     asked++;
-    const { id, method } = JSON.parse(raw), { status = 200, error, result, never } = reply(method);
+    const { id, method, params } = JSON.parse(raw), { status = 200, error, result, never } = reply(method, params);
     if (never) return;
     res.writeHead(status).end(JSON.stringify({ jsonrpc: "2.0", id, ...(error ? { error: { code: -32000, message: error } } : { result }) }));
   });
@@ -84,4 +87,15 @@ test("the program itself asks again when a node has not seen the newest block ye
   assert.equal(behind, 3);
   await assert.rejects(client(against.url).getLogs({ fromBlock: 1n, toBlock: 7n }), /limit exceeded/);
   assert.equal(refused, 1);
+});
+
+test("a second transaction gets the next number, also from a node that has not seen the first", async () => {
+  const sent: number[] = [];
+  const lagging = await node((method, params) => {
+    if (method === "eth_sendRawTransaction") sent.push(parseTransaction(params[0] as Hex).nonce ?? 0);
+    return { result: method === "eth_sendRawTransaction" ? `0x${"1".repeat(64)}` : method === "eth_getTransactionCount" ? "0x0" : method === "eth_chainId" ? "0x38" : "0x5208" };
+  });
+  const account = privateKeyToAccount(generatePrivateKey()), wallet = createWalletClient({ account, chain: bsc, transport: counting(http(lagging.url)) });
+  for (let i = 0; i < 3; i++) await wallet.sendTransaction({ to: account.address, gas: 21_000n, gasPrice: 50_000_000n, type: "legacy" });
+  assert.deepEqual(sent, [0, 1, 2]);
 });

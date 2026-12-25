@@ -9,7 +9,7 @@ import {
   RelayerChainDetailsSchema, RelayerInteractor, AddressSchema, relayerInfoFromDetails,
 } from "@0xbow/privacy-pools-v2-sdk";
 import type { EvmPoolSession, Hash, ICircuitArtifacts, ILogger, LeafCacheSeed, RelayerInfo } from "@0xbow/privacy-pools-v2-sdk";
-import { concat, createPublicClient, createWalletClient, fallback, http, isAddressEqual, keccak256, toBytes, toHex } from "viem";
+import { concat, createPublicClient, createWalletClient, fallback, http, isAddressEqual, keccak256, parseTransaction, toBytes, toHex } from "viem";
 import type { Address, Hex, PrivateKeyAccount, PublicClient, Transport } from "viem";
 import { bsc } from "viem/chains";
 import { Refusal } from "./bill.ts";
@@ -40,6 +40,20 @@ export const patient = (node: Transport, pause = 1_000): Transport => (options) 
           await new Promise((go) => setTimeout(go, pause));
         }
       }
+    }) as typeof request,
+  };
+};
+
+/** Such a node also gives the number of our last transaction a second time, and the next one is refused ("nonce too low"). So what went out here counts too. */
+export const counting = (node: Transport): Transport => (options) => {
+  const { request, ...rest } = node(options);
+  let next = 0;
+  return {
+    ...rest,
+    request: (async (...asked: Parameters<typeof request>) => {
+      const answer = await request(...asked), { method, params } = asked[0] as { method: string; params: [Hex] };
+      if (method === "eth_sendRawTransaction") next = Math.max(next, (parseTransaction(params[0]).nonce ?? 0) + 1);
+      return method === "eth_getTransactionCount" && Number(answer) < next ? toHex(next) : answer;
     }) as typeof request,
   };
 };
@@ -226,7 +240,7 @@ const loud: ILogger = { child: () => loud, level: "debug", debug: say("debug"), 
 const logger = process.env.QUIETBILL_DEBUG ? loud : undefined;
 
 export async function openSession(wallet: Awaited<ReturnType<typeof openWallet>>) {
-  const walletClient = createWalletClient({ account: wallet.account, chain: bsc, transport: http(settings.rpc, { timeout: 20_000 }) });
+  const walletClient = createWalletClient({ account: wallet.account, chain: bsc, transport: counting(http(settings.rpc, { timeout: 20_000 })) });
   const session = await PoolSessionBuilder.fromConfig({
     chainId: CHAIN_ID,
     rpcUrl: settings.rpc,
