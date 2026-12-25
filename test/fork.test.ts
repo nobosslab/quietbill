@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import vm from "node:vm";
@@ -18,6 +20,7 @@ import { check } from "../src/check.ts";
 import type { Result } from "../src/check.ts";
 import { openWallet } from "../src/pool.ts";
 import { Store } from "../src/store.ts";
+import { billFrom, PAYMENT, REQUIRED, RESPONSE } from "../src/x402.ts";
 import { startFork } from "./fork.ts";
 import type { Fork } from "./fork.ts";
 
@@ -387,8 +390,8 @@ test("an agent does it over MCP", { timeout: 300_000 }, async () => {
   if (process.env.SHOW) console.log("\ngas:", fork.relayer.gas.map((g) => `${g.kind} ${g.gas}`).join(", "));
 });
 
-test("a command is sold over http, bought once, and a buyer who paid and vanished is found", { timeout: 300_000 }, async () => {
-  setLimits("payer", { BNB: { bill: "0.003", day: "1", fee: "0.001" } });
+/** The payee's shop. */
+async function capitals(): Promise<{ child: ChildProcess; url: string }> {
   const child = spawn(process.execPath, [CLI, "sell", "0.001", "--for", "Text in capitals", "--run", "tr a-z A-Z", "--port", "0"], { env: envOf("payee") });
   children.push(child);
   let said = "";
@@ -397,6 +400,12 @@ test("a command is sold over http, bought once, and a buyer who paid and vanishe
     child.stderr.on("data", (d) => (said += d));
     child.on("close", () => reject(new Error(said)));
   });
+  return { child, url };
+}
+
+test("a command is sold over http, bought once, and a buyer who paid and vanished is found", { timeout: 300_000 }, async () => {
+  setLimits("payer", { BNB: { bill: "0.003", day: "1", fee: "0.001" } });
+  const { child, url } = await capitals();
   const relayed = fork.relayer.relayed;
   const terms = await good("payer", "buy", url, "--data", "hello");
   assert.equal(terms.paid, false);
@@ -411,7 +420,6 @@ test("a command is sold over http, bought once, and a buyer who paid and vanishe
   assert.equal((await good("payee", "inbox")).bills.at(-1).state, "paid");
 
   // Pays the shop's bill and never comes for the goods.
-  const { billFrom, REQUIRED } = await import("../src/x402.ts");
   const { bill: loose } = billFrom((await fetch(url)).headers.get(REQUIRED));
   await good("payer", "pay", file("loose.json", loose), "--send");
   await good("payee", "status"); // moves the scan past that block without knowing the bill
@@ -424,6 +432,44 @@ test("a command is sold over http, bought once, and a buyer who paid and vanishe
   assert.ok(Number(all) >= 0.002, all);
   child.removeAllListeners("close");
   child.kill();
+});
+
+test("the official x402 client buys with our scheme, and a cut connection costs nothing", { timeout: 300_000 }, async () => {
+  setLimits("payer", { BNB: { bill: "0.003", day: "1", fee: "0.001" } });
+  const { child, url } = await capitals();
+  // The example of the README, in a process of its own.
+  const example = /```ts\n([^`]+quietbill\/x402[^`]+)```/.exec(readFileSync(join(import.meta.dirname, "../README.md"), "utf8"))![1]!;
+  const use = (at: string, max: string) => new Promise<{ code: number; out: string; err: string }>((resolve) =>
+    execFile(process.execPath, ["--input-type=module", "-e", example.replace("https://shop.example/", at).replace("0.002 BNB", max)], { env: envOf("payer"), cwd: join(import.meta.dirname, ".."), timeout: 120_000 }, (e, out, err) => resolve({ code: e ? Number(e.code ?? 99) : 0, out, err })));
+  // Between the two sits a connection that breaks whenever a receipt goes through, until we repair it.
+  let broken = true, cuts = 0;
+  const wire = createServer(async (req, res) => {
+    const parts: Buffer[] = [];
+    for await (const part of req) parts.push(part as Buffer);
+    if (broken && req.headers[PAYMENT]) return void (cuts++, res.destroy());
+    const answer = await fetch(new URL(req.url!, url), { method: req.method!, body: Buffer.concat(parts), headers: req.headers[PAYMENT] ? { [PAYMENT]: String(req.headers[PAYMENT]) } : {} });
+    res.writeHead(answer.status, Object.fromEntries([REQUIRED, RESPONSE].flatMap((h) => (answer.headers.has(h) ? [[h, answer.headers.get(h)!]] : [])))).end(await answer.text());
+  });
+  await new Promise<void>((r) => wire.listen(0, "127.0.0.1", r));
+  try {
+    const at = `http://127.0.0.1:${(wire.address() as AddressInfo).port}/`, relayed = fork.relayer.relayed;
+    assert.match((await use(at, "0.0009 BNB")).err, /you agreed to 0.0009 BNB at most. Nothing was paid/);
+    assert.equal(fork.relayer.relayed, relayed);
+    assert.match((await use(at, "0.001 BNB")).err, /You have paid/);
+    assert.deepEqual([fork.relayer.relayed, cuts], [relayed + 1, 2]);
+    broken = false;
+    const got = await use(at, "0.001 BNB");
+    assert.equal(got.code, 0, got.err);
+    assert.match(got.out, /^GOOD MORNING$/m);
+    assert.equal(fork.relayer.relayed, relayed + 1, "paid once");
+    const made = (await good("payee", "inbox")).bills.at(-1), kept = readdirSync(join(home("payer"), "receipts")).find((f) => f.startsWith(made.number))!;
+    assert.equal(made.state, "paid");
+    assert.equal((await good("payer", "check", join(home("payer"), "receipts", kept))).ok, true, "the kept receipt is good");
+  } finally {
+    wire.close();
+    child.removeAllListeners("close");
+    child.kill();
+  }
 });
 
 test("the formula is the SDK's", async () => {

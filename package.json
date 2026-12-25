@@ -6,12 +6,13 @@
   "license": "MIT",
   "type": "module",
   "bin": { "quietbill": "src/cli.ts" },
+  "exports": { "./x402": "./src/x402-client.ts" },
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node src/cli.ts",
     "check-types": "tsc",
     "test": "node --experimental-test-module-mocks --test --test-concurrency=1 test/*.test.ts",
-    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/cover.test.ts test/nodes.test.ts test/live.test.ts",
+    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/x402-client.test.ts test/cover.test.ts test/nodes.test.ts test/live.test.ts",
     "story": "node test/story.ts",
     "live": "node test/live.ts"
   },
@@ -23,6 +24,8 @@
   "devDependencies": {
     "@foundry-rs/anvil": "1.7.1",
     "@types/node": "^24",
+    "@x402/core": "2.35.0",
+    "@x402/fetch": "2.35.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0"
   }

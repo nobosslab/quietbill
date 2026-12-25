@@ -151,7 +151,7 @@ const bad = (what: string): never => {
 function object(v: unknown, name: string, keys: string[]): Loose {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return bad(`${name} is missing`);
   // An unknown key would sit outside the signature, so nobody could tell who wrote it.
-  for (const k of Object.keys(v)) if (!keys.includes(k)) bad(`${name} has an unknown field "${k.slice(0, 40)}"`);
+  for (const k of Object.keys(v)) if (!keys.includes(k)) bad(`${name} has an unknown field "${k.slice(0, 40).replace(/[^\w .-]/g, "?")}"`);
   return v as Loose;
 }
 function line(v: unknown, name: string, max: number): string {

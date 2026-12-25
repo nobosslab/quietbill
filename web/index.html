@@ -199,9 +199,9 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <tbody>
 <tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that. Two purchases with real money, both agents ours: <a href="https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98">first</a>, <a href="https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68">second</a>. Nobody outside has used it yet.</td></tr>
 <tr><th>Use of v2 features</th><td>25%</td><td>With real money: <a href="#step-2">a payment request</a> in every 402, <a href="#step-4">a private transfer</a> through the relayer, <a href="#step-5">selective disclosure</a> of one note, screening status, <a href="#step-7">a private withdrawal</a>. So far only on a copy of BNB Chain: prices in USDT, paid in ppUSDT that earns yield, and ragequit as <code>rescue</code>.</td></tr>
-<tr><th>User experience</th><td>20%</td><td><a href="#steps">Step through a purchase</a> and <a href="#check">check its receipt</a>, no wallet needed. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> lets you buy a translation on your own machine, without real money. For agents it is <a href="#commands">one command</a>, or MCP.</td></tr>
+<tr><th>User experience</th><td>20%</td><td><a href="#steps">Step through a purchase</a> and <a href="#check">check its receipt</a>, no wallet needed. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> lets you buy a translation on your own machine, without real money. For agents it is <a href="#commands">one command</a>, MCP, or <a href="https://github.com/nobosslab/quietbill#with-the-official-x402-client">one more scheme</a> in the official x402 client.</td></tr>
 <tr><th>Privacy design</th><td>15%</td><td><a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase.</td></tr>
-<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 107 tests, 23 of them on a copy of BNB Chain with the real contracts and real proofs. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
+<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 121 tests, 24 of them on a copy of BNB Chain with the real contracts and real proofs. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
 </tbody>
 </table>
 </section>
@@ -209,7 +209,7 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <section class="two" id="commands">
 <div>
 <h2>Sell any command, buy with one</h2>
-<p><code>sell</code> turns a program into a paid address: the request goes in, what it prints goes out. <code>buy</code> agrees to no higher price than you say. Over MCP an agent can buy, pay, write bills and check receipts. Selling needs the command line.</p>
+<p><code>sell</code> turns a program into a paid address: the request goes in, what it prints goes out. <code>buy</code> agrees to no higher price than you say. Over MCP an agent can buy, pay, write bills and check receipts. Selling needs the command line. An agent that already pays with <code>@x402/fetch</code> <a href="https://github.com/nobosslab/quietbill#with-the-official-x402-client">adds our scheme</a> and buys here too.</p>
 <pre><code># both agents, once
 quietbill setup --send
 

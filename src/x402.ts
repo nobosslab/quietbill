@@ -53,24 +53,38 @@ const accepts = (b: Bill, stamp?: string): Accepts => ({
 export const packRequired = (b: Bill, stamp: string, url: string, mimeType: string, error: string) =>
   pack({ x402Version: 2, error, resource: { url, description: b.text, mimeType }, accepts: [accepts(b, stamp)] } satisfies Required);
 
-/** The bill a server asks for, not checked yet. */
-export function billFrom(header: string | null): { bill: Bill; stamp?: string } {
+export interface Asked {
+  bill: Bill;
+  stamp?: string;
+}
+/** What one entry of `accepts` asks for, not checked yet. */
+export function askedIn(entry: unknown): Asked {
+  const { extra, ...outside } = entry as Accepts;
+  const { bill: raw, stamp } = (extra ?? {}) as { bill?: unknown; stamp?: unknown };
+  if (stamp !== undefined && (typeof stamp !== "string" || stamp.length > 1000)) throw new Refusal("The seller's stamp cannot be read.");
+  const bill = readBill(raw), inside = accepts(bill);
+  // A usual client compares what stands outside with its limits. The bill inside is what gets paid.
+  for (const k of ["network", "amount", "asset", "payTo"] as const)
+    if (String(outside[k]).toLowerCase() !== inside[k].toLowerCase()) throw new Refusal(`The offer and the bill in it differ in "${k}". Nothing was paid.`);
+  return { bill, ...(stamp === undefined ? {} : { stamp }) };
+}
+/** All entries of our scheme. */
+export function entriesIn(header: string | null): unknown[] {
   if (!header) throw new Refusal("The server wants money, but does not say how in the x402 way.");
   const offers: unknown[] = unpack(header, REQUIRED).accepts;
-  const ours = Array.isArray(offers) ? (offers.find((a) => (a as Accepts)?.scheme === SCHEME) as Accepts | undefined) : undefined;
-  if (!ours) throw new Refusal("The server takes no private payment, only a public one. Nothing was paid.");
-  const { bill, stamp } = (ours.extra ?? {}) as { bill?: unknown; stamp?: unknown };
-  if (stamp !== undefined && (typeof stamp !== "string" || stamp.length > 1000)) throw new Refusal("The seller's stamp cannot be read.");
-  return { bill: readBill(bill), ...(stamp === undefined ? {} : { stamp }) };
+  const ours = Array.isArray(offers) ? offers.filter((a) => (a as Accepts)?.scheme === SCHEME) : [];
+  if (!ours.length) throw new Refusal("The server takes no private payment, only a public one. Nothing was paid.");
+  return ours;
 }
+/** The bill a server asks for, not checked yet. */
+export const billFrom = (header: string | null) => askedIn(entriesIn(header)[0]);
 
-export function packPayment(r: Receipt, stamp?: string): string {
-  const { payer, notes, transaction, signature } = r;
-  return pack({
-    x402Version: 2,
-    accepted: accepts(r.bill, stamp),
-    payload: { payer, notes, transaction, signature } satisfies Payload,
-  });
+export const payloadOf = ({ payer, notes, transaction, signature }: Receipt): Payload => ({ payer, notes, transaction, signature });
+export const packPayment = (r: Receipt, stamp?: string) => pack({ x402Version: 2, accepted: accepts(r.bill, stamp), payload: payloadOf(r) });
+/** A payment that somebody's x402 client has packed, without what its other parts have added. An extension could put a name there. */
+export function onlyPayment(header: string): string {
+  const { accepted, payload } = unpack(header, PAYMENT);
+  return pack({ x402Version: 2, accepted, payload: payloadOf(payload) });
 }
 /** What a buyer claims: a receipt that `check` can read, and the stamp we put on the bill. */
 export function receiptFrom(header: string): { bill: Bill; stamp: string; receipt: unknown } {

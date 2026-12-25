@@ -12,11 +12,11 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 
 | Criterion | Weight | Where to look |
 |---|---|---|
-| Real-world usefulness | 30% | Any command can be [sold and bought](#how-it-works) without showing who buys what. Two purchases with real money on December 23, 2026: [first](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [second](https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68) |
+| Real-world usefulness | 30% | Any command can be [sold and bought](#how-it-works) without showing who buys what. An agent that already uses the [official x402 client](#with-the-official-x402-client) adds one scheme and can buy here. Two purchases with real money on December 23, 2026: [first](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [second](https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68) |
 | Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
 | User experience | 20% | On the page: seven slips to press. Here: `npm run live`, type a sentence, watch the purchase, check the receipt. For agents it is one command, or MCP |
 | Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
-| Technical execution | 10% | [Tests](#tests): 107, of them 23 on a copy of BNB Chain with the real contracts and real proofs, and the attacks a reviewer found |
+| Technical execution | 10% | [Tests](#tests): 121, of them 24 on a copy of BNB Chain with the real contracts and real proofs, and the attacks a reviewer found |
 
 ## The problem
 
@@ -74,9 +74,35 @@ Registration in the pool's keystore is public too: everybody sees that an addres
 3. **Receipt.** The buyer sends the request again with a receipt that opens this one note. The seller gets it signed with a key made for this purchase. The buyer keeps a second copy, signed with its own wallet, for its owner or an auditor.
 4. **Goods.** The seller finds the note on the chain and answers. One receipt buys one request once. The same receipt gets the same answer again, and the buyer keeps an order with its goods, so a lost connection costs nothing.
 
-The headers are those of [x402 version 2](https://github.com/coinbase/x402/blob/main/specs/transports-v2/http.md) (`PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE`), with a scheme of our own, `quietbill`. Usual x402 clients do not know it. In the usual schemes the server receives a signed public transfer and submits it. Here the buyer pays first and shows proof, because a private transfer can only be proved by the one who pays.
+The headers are those of [x402 version 2](https://github.com/coinbase/x402/blob/main/specs/transports-v2/http.md) (`PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE`), with a scheme of our own, `quietbill`. The official TypeScript client can [learn it](#with-the-official-x402-client). In the usual schemes the server receives a signed public transfer and submits it. Here the buyer pays first and shows proof, because a private transfer can only be proved by the one who pays.
 
 For work that takes days the same bill also travels as a file: `bill`, `pay`, `check`.
+
+### With the official x402 client
+
+An agent that already pays with [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch) registers one more scheme. Clone this repository beside your project, run `npm install` in it, then `npm install ../quietbill` in yours. Wallet, deposit and `limits.json` come from the [commands](#commands) `setup` and `deposit`.
+
+```ts
+import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
+import { quietbill } from "quietbill/x402";
+
+const quiet = quietbill({ max: "0.002 BNB" }); // the highest price, the relayer's fee comes on top
+const client = new x402Client()
+  .register("eip155:56", quiet)
+  .setSpendControls({ allowedAssets: quiet.assets }); // without this it pays in dollar coins only
+const paid = wrapFetchWithPayment(quiet.fetch, client);
+
+const answer = await paid("https://shop.example/", { method: "POST", body: "Good morning" });
+console.log(await answer.text());
+process.exit(); // the prover leaves threads behind
+```
+
+- **The rules are those of `buy`:** signature, `max`, `limits.json`, one deposit per seller (`link: true` allows more), no bill twice. Without `max` the `limits.json` is the only limit.
+- **Why `quiet.fetch`:** the client shows a scheme the price, but not the address, the request or whether the goods came. Without them nobody can tell whether an order was paid before. With another `fetch`, or a client for axios or MCP, nothing is paid.
+- **When the connection breaks after the payment**, the call fails with "You have paid". The same call again, or `quietbill buy`, sends the same receipt and pays nothing new. Once the goods are here, the same call buys anew.
+- **When a seller also takes a usual public payment** and your client knows that scheme, the client chooses the public one by itself. This turns it around: `client.registerPolicy((_, all) => all.some((a) => a.scheme === "quietbill") ? all.filter((a) => a.scheme === "quietbill") : all)`.
+
+Tested with version 2.35.0. Node runs our TypeScript as it is; to check types with `tsc`, set `allowImportingTsExtensions` and `noEmit`. Goods arrive whole, up to 10 MB, not as a stream.
 
 ## Commands
 
@@ -127,9 +153,9 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 84 tests in less than a minute. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point. 15 are about which deposit pays whom and how soon, 26 about the live counter: caps, queue, a visitor's share, other pages, lost answers, crashes, and secrets in messages.
+`npm run test:offline` plays 97 tests in less than a minute. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point. In 13 the official x402 client buys, from honest and dishonest sellers. 15 are about which deposit pays whom and how soon, 26 about the live counter: caps, queue, a visitor's share, other pages, lost answers, crashes, and secrets in messages.
 
-`npm test` adds 23 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Seven of them run the live counter with its real agents: two visitors at once, a seller that goes down, a payment whose answers get lost, a stop in the middle of a payment, the cap. `npm run story` shows one purchase between two agents, step by step. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours.
+`npm test` adds 24 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Seven of them run the live counter with its real agents: two visitors at once, a seller that goes down, a payment whose answers get lost, a stop in the middle of a payment, the cap. `npm run story` shows one purchase between two agents, step by step. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours.
 
 **With real money**, on December 23, 2026: one of our agents bought a translation from another one for 0.004 BNB, 11 seconds from the command to the text, [this transaction](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98), [this receipt](web/receipt.json). The pool had approved the deposit within eleven minutes. A second purchase took 10.6 seconds. The two rules against guessing are younger than these purchases and have run only in tests.
 
@@ -153,5 +179,5 @@ There is none on our public page at the moment. You can run it yourself: a page 
 - Copied: the typed data for deriving keys, in `src/pool.ts`, from `apps/sample` of [privacy-pools-v2-monorepo](https://github.com/0xbow-io/privacy-pools-v2-monorepo) (MIT, (c) 0xbow).
 - Downloaded when needed, not part of this repository: the circuit files from the same project (GPL-3.0-or-later).
 - `test/fork.ts` follows the idea of its `packages/mock-asp` (MIT), the code is ours.
-- The 402 exchange follows the [x402](https://github.com/coinbase/x402) specification (Apache-2.0). The code is ours.
+- The 402 exchange follows the [x402](https://github.com/coinbase/x402) specification (Apache-2.0). The code is ours. Its official client, [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch) (Apache-2.0), is used in the tests.
 - Bills, receipts, limits, checks, shop, command line, MCP server and tests are ours.
