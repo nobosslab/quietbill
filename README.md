@@ -8,7 +8,7 @@ AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](h
 git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live
 ```
 
-**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom, how often and at what price. Nobody outside has used Quiet Bill yet: in all purchases so far both agents were ours.
+**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. Nobody outside has used Quiet Bill yet: in all purchases so far both agents were ours.
 
 | Criterion | Weight | Where to look |
 |---|---|---|
@@ -20,7 +20,7 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 
 ## The problem
 
-Agents begin to pay each other per request, over HTTP 402. On a public chain that is a running list of who uses which service, how often and at what price, open to every competitor for ever. Private money alone does not solve it: the seller has to know which request was paid, and the buyer's owner wants to see later what the money was for. So every purchase here has a signed bill and a receipt that opens one payment and no other.
+Agents begin to pay each other per request, over HTTP 402. On a public chain that is a running list of who uses which service and at what price, open to every competitor for ever. Private money alone does not solve it: the seller has to know which request was paid, and the buyer's owner wants to see later what the money was for. So every purchase here has a signed bill and a receipt that opens one payment and no other.
 
 ```
 quietbill sell 0.004 --for "One translation into German" --run ./translate.sh
@@ -63,7 +63,7 @@ The chain still shows the time of a payment, its token, the relayer's fee and th
 | **Receipts and bills passed on** | The copy with your wallet's signature shows both addresses, the text and the amount. Whoever has a bill can see on the chain whether and when it was paid | The seller gets a receipt signed with a key made for this purchase, and `buy` refuses a seller who wants to know who pays |
 | **Refused deposits** | `rescue` publishes the deposit's label. Earlier receipts from it then point to that address too | It says so before it sends anything |
 | **Your agent's own model** | What an agent reads over MCP goes to the company that runs its model: bills, prices, goods, and with `status` also the wallet's address | No answer ever contains the key. Apart from that nothing: use the commands without a model, or a model on your own machine |
-| **A small crowd** | By December 24, 2026 the pool had 125 deposits in BNB, from 92 addresses | Nothing we can do alone |
+| **A small crowd** | By December 24, 2026 the pool had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours. So an agent that pays all day is a rhythm that everybody sees, though not whose it is | Nothing we can do alone |
 
 Registration in the pool's keystore is public too: everybody sees that an address uses the pool. Files in the folder are not encrypted, apart from `notes.json`. Only your user can read them.
 

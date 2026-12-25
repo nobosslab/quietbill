@@ -62,7 +62,6 @@ const tricks: Record<string, (r: any) => void> = {
     for (const n of r.notes) n.value += "0";
   },
   text: (r) => (r.bill.text = "Consulting"),
-  payer: (r) => (r.payer = "0x000000000000000000000000000000000000bEEF"),
 };
 
 go.onclick = run;

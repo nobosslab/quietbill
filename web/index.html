@@ -24,7 +24,7 @@
 <p class="brand">Quiet Bill</p>
 <h1>Your agent buys. The seller is not told whose wallet paid.</h1>
 <p class="lead">Quiet Bill lets one AI agent pay another for a service, request by request, without the chain showing who paid whom or how much.</p>
-<p>Take a trading agent that buys data. On a public chain every rival can read what it buys, from whom and how often. Here the money moves inside <a href="https://docs.privacypools.com">Privacy Pools v2</a> on BNB Chain.</p>
+<p>Take a trading agent that buys data. On a public chain every rival can read what it buys, from whom and at what price. Here the money moves inside <a href="https://docs.privacypools.com">Privacy Pools v2</a> on BNB Chain.</p>
 <p class="row">
 <!--film-->
 <a class="button" href="#film" id="play">Watch the film</a>
@@ -164,7 +164,7 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <label for="file">Receipt</label>
 <textarea id="file" spellcheck="false" autocomplete="off" placeholder='{ "type": "quietbill-receipt", … }'></textarea>
 <div class="row"><button id="sample">Use our receipt</button><button id="go" class="plain">Check it</button><label class="plain pick">Open a file<input type="file" id="pick" accept=".json,application/json"></label></div>
-<div class="row" id="forge" hidden><span>Now try to cheat:</span><button class="plain" data-forge="amount">Ask for ten times more</button><button class="plain" data-forge="text">Change the text</button><button class="plain" data-forge="payer">Say I paid it</button></div>
+<div class="row" id="forge" hidden><span>Now try to cheat:</span><button class="plain" data-forge="amount">Ask for ten times more</button><button class="plain" data-forge="text">Change the text</button></div>
 </div>
 <div class="sheet white result" id="result" aria-live="polite"><p class="empty">The result appears here, line by line, with what each line proves and what it does not.</p></div>
 </div>
@@ -186,7 +186,7 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <tr><th>Receipts and bills passed on</th><td>Your copy of a receipt shows both addresses, the text and the amount to everybody who gets it. Whoever has a bill can see on the chain when it was paid.</td><td>The seller gets a copy signed with a one-time key. <code>buy</code> refuses a seller who wants to know who pays.</td></tr>
 <tr><th>Screening</th><td>The pool's operator checks every deposit and knows its label, so with a receipt in hand it can tell which deposit paid. Ours was approved within eleven minutes. Often it takes less than an hour, at most seven days.</td><td>Waiting money is never spent in public instead. Refused money comes back with <code>rescue</code>, in public: that also points to earlier payments from that deposit.</td></tr>
 <tr><th>Your agent's own model</th><td>What an agent reads over MCP goes to the company that runs its model: bills, prices, goods, and with <code>status</code> also the wallet's address.</td><td>No answer ever contains the key. Apart from that nothing: use the commands without a model, or a model on your own machine.</td></tr>
-<tr><th>A small crowd</th><td>The pool on BNB Chain is young: 125 deposits in BNB from 92 addresses by December 24, 2026.</td><td>Nothing we can do alone. The more people use it, the harder it is to guess.</td></tr>
+<tr><th>A small crowd</th><td><p>The pool on BNB Chain is young. By December 24, 2026 it had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours.</p><p>So an agent that pays all day is a rhythm that everybody sees. They do not see whose it is, but there are not many to choose from.</p></td><td>Nothing we can do alone. The more people use it, the harder it is to guess.</td></tr>
 <tr id="counter-leak" hidden><th>To us, at the counter</th><td>If you start a purchase on this page, both agents are ours. Our server sees your sentence and your internet address, and our agents keep the translation with their order.</td><td>The address is held in memory for a day, to count purchases. Type nothing private.</td></tr>
 </tbody>
 </table>
