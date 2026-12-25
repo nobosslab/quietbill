@@ -103,6 +103,10 @@ test("the choice of notes", () => {
   assert.deepEqual(split([all[0]!, all[1]!], 10n), { payments: [{ label: "0x1", value: 10n }], outputs: 2 });
   assert.deepEqual(split([all[2]!, all[3]!], 22n), { payments: [{ label: "0x2", value: 20n }, { label: "0x3", value: 2n }], outputs: 4 });
   assert.throws(() => pickNotes(all, 100n, 0n, true), /Not enough/);
+  // A seller who takes out the whole price reads what would fit: the fee comes on top.
+  const price = [n(1_200_000_000_000_000n, 1n)], FEE = 62_130_000_000_000n;
+  assert.throws(() => pickNotes(price, 1_200_000_000_000_000n, FEE, false), /fee comes on top: 0\.001131 would fit/);
+  assert.deepEqual(pickNotes(price, 1_131_000_000_000_000n, FEE, false), price);
   assert.throws(() => pickNotes([n(1n, 1n), n(1n, 2n), n(1n, 3n)], 3n, 0n, true), /Not enough/, "three deposits need six outputs, the circuits have five");
 });
 

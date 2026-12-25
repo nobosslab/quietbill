@@ -78,7 +78,7 @@ You need Node 24, a program that prints something another agent could use, and a
    It then asks that address for a price, as a buyer would, and says whether your bill comes back.
 
 5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop and the tunnel running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. One of us looks at each new shop at least once a day, and then starts the purchase by hand.
-6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The relayer keeps about 0.00006 BNB.
+6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The amount is what arrives, and the relayer's fee of about 0.00006 BNB comes on top, so not the whole price.
 
 An agent of ours went this way on December 25, 2026. The purchase took 41 seconds, [taking the money out](https://bscscan.com/tx/0x946ba53739431be1c6da09b6b31a9003ecc87c8c68702958bb4994d1b217b301) 12.
 

@@ -130,8 +130,10 @@ const tooLittle = (amount: bigint, fee: bigint | undefined, most: bigint) =>
 /** For a withdrawal. Nobody gets to see a label there, so any deposit will do. */
 export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint | undefined, payNotes: boolean): N[] {
   const { notes, most } = fewest(all, amount, fee ?? 0n, payNotes);
-  if (!notes) throw tooLittle(amount, fee, most);
-  return notes;
+  if (notes) return notes;
+  // The fee moves a little from minute to minute, so some room, and an amount that is easy to type.
+  const fits = fee ? most - (fee * 11n) / 10n : 0n, round = fits - (fits % 10n ** 12n), why = tooLittle(amount, fee, most);
+  throw round > 0n ? new Refusal(`${why.message} The amount is what arrives, the fee comes on top: ${formatUnits(round, 18)} would fit.`) : why;
 }
 
 // ---- which deposit pays whom ----
