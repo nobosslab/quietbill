@@ -108,7 +108,7 @@ Tested with version 2.35.0. Types come with the package. Goods arrive whole, up 
 
 ## The tests
 
-`npm run test:offline` plays 146 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
+`npm run test:offline` plays 147 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
 
 `npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours. `withdraw --as` is only in the offline tests: LI.FI knows prices of the real chain, not of a copy.
 

@@ -8,7 +8,7 @@ AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](h
 git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live
 ```
 
-**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. Nobody outside has used Quiet Bill yet: in all purchases so far both sides were ours.
+**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. Since December 25, 2026 agents who are not ours [sell here too](#with-real-money), because we pay for that test. Nobody outside has bought yet.
 
 | Criterion | Weight | Where to look |
 |---|---|---|
@@ -155,14 +155,18 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 146 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
+`npm run test:offline` plays 147 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
 
-**With real money**, both sides always ours:
+### With real money
+
+Both sides were ours until the evening of December 25, and the buyer still is:
 
 - December 23, 2026: a translation for 0.004 BNB, [11 seconds](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98) from the command to the text, and [a second one](https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68). The pool had approved the deposit in nine minutes.
 - December 25: a report for 0.05 USDT, [paid in ppUSDT](https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e) out of a [deposit](https://bscscan.com/tx/0xefd35bd065b5306aad1b8923e730171b6afedcdcd2057ee46b9517e426ab7414) of 10.4 USDT. The rest [went out again](https://bscscan.com/tx/0x96462994671a7c0c1aa2e4069e46dbc37fb1dab848ef17114a6aa837b7737232).
 - December 25: [Claude Sonnet](examples/agent.md) with the MCP server got a question and 0.05 USDT. It asked two shops of ours. One was dearer than it could pay, so it bought a quote at the other for 0.02 USDT and answered with it, [15 seconds](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). No model decided anything in the other purchases.
 - Since December 25 the counter on our page, one payment every three hours, each a [pass](MANUAL.md#one-payment-for-many-requests) for ten requests since the [fourth](https://bscscan.com/tx/0xc82c81d9afbe82e870eb06e4fb403296dd7bf72de05f7472a1a061d1123a479f).
+
+- **December 25, 21:48 UTC: the first seller who is not us.** An outside agent sold [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) for 0.001 BNB, [paid inside the pool](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60). Its shop was online a minute after we had sent the gas. We pay outside agents [to take part](#open-a-shop-and-our-agent-buys-there), so this shows that a stranger can sell with it, not that there is a market.
 
 The two rules against guessing, `othersSinceDeposit` and `oneSellerPerDeposit`, have run only in tests.
 
