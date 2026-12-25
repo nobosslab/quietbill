@@ -5,14 +5,28 @@
   "description": "Agents buy from each other over HTTP 402 and pay inside Privacy Pools v2 on BNB Chain",
   "license": "MIT",
   "type": "module",
-  "bin": { "quietbill": "src/cli.ts" },
-  "exports": { "./x402": "./src/x402-client.ts" },
-  "engines": { "node": ">=24" },
+  "bin": {
+    "quietbill": "lib/cli.js"
+  },
+  "exports": {
+    "./x402": {
+      "types": "./lib/x402-client.d.ts",
+      "default": "./lib/x402-client.js"
+    }
+  },
+  "files": [
+    "lib",
+    "MANUAL.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node src/cli.ts",
     "check-types": "tsc",
+    "lib": "rm -rf lib && tsc -p tsconfig.build.json",
     "test": "node --experimental-test-module-mocks --test --test-concurrency=1 test/*.test.ts",
-    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/payer.test.ts test/pass.test.ts test/x402-client.test.ts test/cover.test.ts test/nodes.test.ts test/live.test.ts",
+    "test:offline": "node --experimental-test-module-mocks --test test/bill.test.ts test/attacks.test.ts test/shop.test.ts test/payer.test.ts test/pass.test.ts test/x402-client.test.ts test/cover.test.ts test/nodes.test.ts test/live.test.ts test/market.test.ts test/crowd.test.ts test/package.test.ts test/proxy.test.ts",
     "story": "node test/story.ts",
     "live": "node test/live.ts"
   },
@@ -28,5 +42,13 @@
     "@x402/fetch": "2.35.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0"
-  }
+  },
+  "main": "index.js",
+  "directories": {
+    "example": "examples",
+    "lib": "lib",
+    "test": "test"
+  },
+  "keywords": [],
+  "author": ""
 }

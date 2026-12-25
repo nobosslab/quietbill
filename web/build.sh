@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the page into dist/. web/receipt.json is the receipt of a real payment, film/take.json the recording of another one.
+# Builds the page into dist/. web/receipt.json and web/agent-receipt.json are receipts of real payments, film/take.json the recording of another one.
 # FILM names the folder with quietbill.mp4, quietbill.vtt and poster.jpg. Without all three the page has no film section.
 # COUNTER is the address of a live counter that is open to visitors, for example https://counter.example/live. Without it the page shows none.
 set -e
@@ -8,7 +8,7 @@ film=${FILM:-film/cut/out}
 rm -rf dist && mkdir dist
 npx esbuild web/app.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/app.js --log-level=warning
 cp -R web/style.css web/fonts web/og.png dist/
-[ -e web/receipt.json ] && cp web/receipt.json dist/ || echo "no web/receipt.json yet"
+cp web/receipt.json web/agent-receipt.json dist/
 [ -e film/take.json ] && cp film/take.json dist/ || echo "no film/take.json"
 if [ -s "$film/quietbill.mp4" ] && [ -s "$film/quietbill.vtt" ] && [ -s "$film/poster.jpg" ]; then
   cp "$film/quietbill.mp4" "$film/quietbill.vtt" dist/

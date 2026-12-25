@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { formatUnits } from "viem";
 import type { Receipt } from "./bill.ts";
 
-export type Role = { role: "seller"; price: string; text: string; port: number } | { role: "buyer"; url: string; data: string; max: string };
+export type Role = { role: "seller"; price: string; text: string; port: number; uses: number } | { role: "buyer"; url: string; data: string; /** Not there: only a pass that is paid already may be used. */ max?: string };
 export type Said =
   | { say: "open"; url: string; payee: string }
   | { say: "bill"; number: string; price: string }
@@ -22,8 +22,8 @@ const role = await new Promise<Role>((is) => process.once("message", (m) => is(m
 const tell = (said: Said) => void process.send!(said);
 
 if (role.role === "seller") {
-  const [{ shop }, core, { translate }] = await Promise.all([import("./sell.ts"), import("./core.ts"), import("./words.ts")]);
-  const handler = await shop({ price: role.price, text: role.text, name: "live", minutes: 15 }, async ({ body }) => translate(body.toString("utf8")).text, process.env.QUIETBILL_RPC);
+  const [{ shop }, core, { NOBODY, market }] = await Promise.all([import("./sell.ts"), import("./core.ts"), import("./market.ts")]);
+  const handler = await shop({ price: role.price, text: role.text, name: "live", minutes: 15, ...(role.uses > 1 ? { uses: role.uses, days: 1 } : {}) }, async ({ body }) => (await market(body.toString("utf8"))) ?? NOBODY, process.env.QUIETBILL_RPC);
   const server = createServer({ maxHeaderSize: 65_536 }, handler);
   server.listen(role.port, "127.0.0.1", () => tell({ say: "open", url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, payee: core.store.account().address }));
 } else {
@@ -34,12 +34,13 @@ if (role.role === "seller") {
     let paid: Receipt | undefined;
     const got = await buy(url, {
       data,
-      max,
+      ...(max === undefined ? {} : { max }),
       on: (s) => {
         if (s.step === "bill") tell({ say: "bill", number: s.bill.number, price: s.bill.price });
         else tell({ say: "receipt", receipt: (paid = s.receipt), fee: feeOf(s.receipt) });
       },
     });
+    if (!got.paid) throw new Error("the pass is used up");
     // After a crash between the goods and our own note of them the order is found done, and its receipt is on the disk.
     if (!paid && "receipt" in got) {
       paid = core.readJson(got.receipt) as Receipt;

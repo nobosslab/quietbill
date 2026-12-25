@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { Refusal } from "./bill.ts";
 import type { Symbol } from "./chain.ts";
 import type { Result } from "./check.ts";
+import { throughProxy } from "./proxy.ts";
 
 const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay inside Privacy Pools v2 on BNB Chain.
 
@@ -21,16 +22,18 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         take money out of the pool to any address
   rescue [--waiting] [--send]           take back, in public, deposits that the pool refused;
                                         with --waiting also those it has not decided on
-  sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token T]
+  sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token T] [--type T] [--url U]
                                         sell what a command prints, over http: 402, a bill, then the goods;
                                         the buyer's text goes to its standard input; with --uses one payment of
-                                        PRICE is a pass for N requests, good for --days, 30 if you do not say
+                                        PRICE is a pass for N requests, good for --days, 30 if you do not say;
+                                        --type application/json when it is not plain text; --url https://shop.example
+                                        when a web server stands in front
   buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]
                                         buy from such an address, --max is the highest price; without it
                                         only the terms are shown; --again repeats an old purchase; an open
                                         pass for this address is used first, and that costs nothing new
-  live FILE                             a counter for a web page: visitors type a sentence, one agent of ours
-                                        buys its translation from another; limits are in FILE, see live.json
+  live FILE                             a counter for a web page: a visitor names a token, one agent of ours buys from
+                                        another what a trade in it costs; limits are in FILE, see live.json
   mcp                                   the same for an agent, as an MCP server over stdio
 
 T is BNB (default) or USDT. Without --send nothing is spent.
@@ -38,7 +41,8 @@ All sellers paid from one deposit can tell together that they have the same cust
 there are enough. When there are not, nothing is paid without --link. And a seller can often find in public lists which deposit
 paid, so use a wallet that says nothing about you.
 Folder: QUIETBILL_HOME (~/.quietbill). Wallet: wallet.key in it, or QUIETBILL_KEY. Limits: limits.json in it.
-Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.`;
+Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.
+QUIETBILL_PROXY=http://127.0.0.1:9080 hides your internet address from all of them and from sellers: a proxy, or Tor's HTTPTunnelPort.`;
 
 function show(value: unknown, indent = ""): string {
   if (Array.isArray(value)) return value.length ? value.map((v) => `${indent}- ${show(v, indent + "  ").trimStart()}`).join("\n") : `${indent}none`;
@@ -69,11 +73,11 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
-      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" },
+      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" },
     },
   });
   const [command, ...args] = positionals;
-  if (!command || v.help) {
+  if (!command || command === "help" || v.help) {
     console.log(HELP);
     return command || v.help ? 0 : 1;
   }
@@ -134,8 +138,8 @@ async function main(argv: string[]): Promise<number> {
       if (!v.for || !v.run) throw new Refusal("What do you sell? Add --for TEXT and --run COMMAND.");
       if (v.days !== undefined && v.uses === undefined) throw new Refusal("--days says how long a pass lasts. Add --uses N, or leave it out.");
       const pass = v.uses === undefined ? {} : { uses: Number(v.uses), ...(v.days === undefined ? {} : { days: Number(v.days) }) };
-      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes), ...pass }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
-      console.log(`Selling ${v.uses === undefined ? "" : `passes for ${v.uses} requests, `}"${v.for}" for ${args[0]} ${token} at ${shop.url}\nIt answers only on this machine. Put it behind a web server with https to sell to others.`);
+      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes), ...(v.type === undefined ? {} : { type: v.type }), ...(v.url === undefined ? {} : { url: v.url.replace(/\/$/, "") }), ...pass }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
+      console.log(`Selling ${v.uses === undefined ? "" : `passes for ${v.uses} requests, `}"${v.for}" for ${args[0]} ${token} at ${shop.url}\nIt answers only on this machine. Put it behind a web server with https to sell to others${v.url ? "" : ", and say its address with --url"}.`);
       return new Promise(() => {}); // until somebody stops it
     }
     case "buy": {
@@ -152,9 +156,10 @@ async function main(argv: string[]): Promise<number> {
 }
 
 try {
+  throughProxy();
   process.exit(await main(process.argv.slice(2))); // the prover leaves worker threads behind, so exit has to be explicit
 } catch (e) {
-  const known = e instanceof Refusal || (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");
+  const known = e instanceof Refusal || String((e as { code?: unknown }).code).startsWith("ERR_PARSE_ARGS");
   console.error(known ? (e as Error).message : `Something failed: ${(e as Error).message}`);
   if (process.env.QUIETBILL_DEBUG) console.error(e);
   process.exit(1);

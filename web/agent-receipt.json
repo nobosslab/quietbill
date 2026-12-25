@@ -1,0 +1,53 @@
+{
+  "type": "quietbill-receipt",
+  "version": 1,
+  "pool": {
+    "chainId": 56,
+    "poolAddress": "0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"
+  },
+  "bill": {
+    "type": "quietbill",
+    "version": 1,
+    "chainId": 56,
+    "pool": "0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed",
+    "number": "QB-6NQQXV",
+    "text": "What a trade in one token on BNB Chain costs right now, up to 100,000 USDT, on PancakeSwap. Send CAKE, BTCB, TWT, BNB, ETH, XRP, DOGE, ADA, LINK, USDC or the address of a token",
+    "price": "0.02 USDT",
+    "payee": "0x968b16EfD3cEAeBE34AdF7e14349778BdD9730f3",
+    "payer": "0x4928C92432CBD9C1BB5aB808E3430A92738ae14f",
+    "token": "0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2",
+    "amount": "19871601207944874",
+    "issuedAt": 1798203792,
+    "expiresAt": 1798205592,
+    "request": {
+      "paymentId": "0x0e4e9a91a58cb47e5345e583b7bb32c4552bb290589770bde7c2ebe66b76464e",
+      "noteAddressHashes": [
+        "0x271c73d35998207bc5574e1d219e9c3602272910fc78be7c1d1eee9270131d8d",
+        "0x1ccdbb18e0345b36cb358e4e3e892030ff313000f678d12435ec34c987f78243",
+        "0x22e1aae9edc9ddf9a411deb716df7bf6a7c77ff1c23e41e4214b5b9afbf7ebe3",
+        "0x13141783adbac674fbc98c34da1198179cf82df0c2276ebf921a80f5de75eeb1",
+        "0x026c1bff9f2986c6e5365ac25fe4935d71b2c1067257bf5aaf5783dabb4b60f6"
+      ],
+      "tag": "0x2b13a62397f7d1d0f6dbb9d04c1ef41a2499fd0e4c8fe542b8a8272c31ca0b8d",
+      "paymentPubKey": "0x366658b942b328ceaeacd805d2ccc989fcd67f89bf7a7cf25966cd461c872028"
+    },
+    "signature": "0x1ae5843147ab56d1db021cdacc87e930b116ec3fcd30c91abaa54ceb6c141f477625b4599d77324980f4bbb1fa91ad686734a6ae1b8ef75399b7a2eb069609361c"
+  },
+  "payer": "0x4928C92432CBD9C1BB5aB808E3430A92738ae14f",
+  "notes": [
+    {
+      "commitment": "0x058c8d4f630cc3f95c2168864eaa56c22a8dbf5350c80f2c2f7743f57c45a307",
+      "noteAddressHash": "0x271c73d35998207bc5574e1d219e9c3602272910fc78be7c1d1eee9270131d8d",
+      "value": "19871601207944874",
+      "tokenId": "0x6C17bE9c864254CA4b2d36223f31AdE94B4d64c2",
+      "label": "0x2c6b0c19dfe85de8cf1eb83818c3450381c8425ca6ca34a7c1516440952f6809"
+    }
+  ],
+  "transaction": "0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052",
+  "signature": "0x8634df3afbc5937c9382a139245438f4a2e956e5883b276d33ce590452eeeffd14df5e77d82b5d1b9960f1c6c57df5a08c8454e1a3e960e1a45b0643a95ba5091b",
+  "owner": {
+    "wallet": "0x6413b439AD835eEC4FFd4A4f08a90c94D168E051",
+    "signature": "0xa803779925a90d3c33e66f34de700781a906a89bf72850459500de87adb9f27540dceb26bf87a5889f7923a2d096e53582759cb0a77b26df5eb658ee4ef5313e1b",
+    "payerSignature": "0x30c08062fafb288219165afa711ee989cef3cdf477534b52349dff6b066cd8c14595718c02cac0cbae120054fec35e4a525b7a19c829ede29821fdce3ea3e3221b"
+  }
+}

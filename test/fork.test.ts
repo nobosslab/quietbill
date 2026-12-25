@@ -438,8 +438,8 @@ test("a command is sold over http, bought once, and a buyer who paid and vanishe
 test("the official x402 client buys with our scheme, and a cut connection costs nothing", { timeout: 300_000 }, async () => {
   setLimits("payer", { BNB: { bill: "0.003", day: "1", fee: "0.001" } });
   const { child, url } = await capitals();
-  // The example of the README, in a process of its own.
-  const example = /```ts\n([^`]+quietbill\/x402[^`]+)```/.exec(readFileSync(join(import.meta.dirname, "../README.md"), "utf8"))![1]!;
+  // The example of the manual, in a process of its own, with the built package as a user gets it.
+  const example = /```ts\n([^`]+quietbill\/x402[^`]+)```/.exec(readFileSync(join(import.meta.dirname, "../MANUAL.md"), "utf8"))![1]!;
   const use = (at: string, max: string) => new Promise<{ code: number; out: string; err: string }>((resolve) =>
     execFile(process.execPath, ["--input-type=module", "-e", example.replace("https://shop.example/", at).replace("0.002 BNB", max)], { env: envOf("payer"), cwd: join(import.meta.dirname, ".."), timeout: 120_000 }, (e, out, err) => resolve({ code: e ? Number(e.code ?? 99) : 0, out, err })));
   // Between the two sits a connection that breaks whenever a receipt goes through, until we repair it.

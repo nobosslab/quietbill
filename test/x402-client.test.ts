@@ -10,7 +10,7 @@ import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@
 import { E15, home, ledger, makeBill, me, note, realFetch, w } from "./fake.ts";
 import { honest, network, open, payments, seller, serve } from "./shops.ts";
 import type { Options } from "../src/x402-client.ts";
-const { quietbill } = await import("quietbill/x402");
+const { quietbill } = await import("../src/x402-client.ts");
 const { shop } = await import("../src/sell.ts");
 const { buy, PATIENCE } = await import("../src/buy.ts");
 const { PAYMENT, receiptFrom, REQUIRED } = await import("../src/x402.ts");

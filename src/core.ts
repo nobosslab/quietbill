@@ -420,14 +420,37 @@ export interface PayOptions {
   /** The key made for this purchase. The bill may name it as its payer, and then it signs the receipt. */
   once?: PrivateKeyAccount;
 }
+/** Whether a bill is what it says: for this pool, a token we know, signed by its payee. */
+async function genuine(file: unknown) {
+  const b = readBill(file), symbol = symbolOf(b.token);
+  if (!onKnownPool(b.chainId, b.pool)) throw new Refusal(`This bill is for another pool, ${b.pool} on chain ${b.chainId}.`);
+  if (!symbol) throw new Refusal(`This bill asks for a token we do not know, ${b.token}.`);
+  if (!(await billSigned(b))) throw new Refusal("The payee's signature is wrong. Somebody changed this bill.");
+  return { b, symbol };
+}
+/** Whether there is time to pay it, and whether its price is true. Returns what the owner's limits count. */
+async function payable(b: Bill, symbol: Symbol): Promise<bigint> {
+  const time = await chainTime();
+  if (time >= b.expiresAt) throw new Refusal(`Bill ${b.number} expired ${iso(b.expiresAt)}. Ask for a new one.`);
+  if (time + LAST_MINUTES >= b.expiresAt) throw new Refusal(`Bill ${b.number} expires ${iso(b.expiresAt)}, in less than ten minutes. The payment could land too late. Ask for a new one.`);
+  const value = await worth(symbol, BigInt(b.amount));
+  if (symbol !== "USDT") return value;
+  const [, said] = /^(\d+(?:\.\d+)?) USDT$/.exec(b.price) ?? [];
+  const price = said ? parseAmount(said) : 0n;
+  if (value > (price * 102n) / 100n || value < (price * 98n) / 100n) throw new Refusal(`The bill says ${b.price}, but asks for shares worth ${formatUnits(value, 18)} USDT.`);
+  return price; // the shares gain a little every hour, the limits count what the bill says
+}
+/** The terms of a bill for somebody whose wallet cannot pay it: none yet, not registered, too little money in it, or a limit of its owner. */
+export async function termsOf(file: unknown) {
+  const { b, symbol } = await genuine(file);
+  await payable(b, symbol);
+  return { paid: false as const, ...summary(b) };
+}
+
 /** `file` is the parsed JSON of a bill. Without `send` nothing leaves this machine except a question for the fee. */
 export const pay = (file: unknown, send: boolean, { out, link, shop, once }: PayOptions = {}) =>
   store.locked(async () => {
-    const b = readBill(file);
-    const symbol = symbolOf(b.token);
-    if (!onKnownPool(b.chainId, b.pool)) throw new Refusal(`This bill is for another pool, ${b.pool} on chain ${b.chainId}.`);
-    if (!symbol) throw new Refusal(`This bill asks for a token we do not know, ${b.token}.`);
-    if (!(await billSigned(b))) throw new Refusal("The payee's signature is wrong. Somebody changed this bill.");
+    const { b, symbol } = await genuine(file);
 
     const id = BigInt(b.request.paymentId).toString();
     const ledger = store.payments();
@@ -436,18 +459,7 @@ export const pay = (file: unknown, send: boolean, { out, link, shop, once }: Pay
     if (b.payer && !isAddressEqual(b.payer, account.address) && !(once && isAddressEqual(b.payer, once.address))) throw new Refusal(`This bill is for ${b.payer}, not for this wallet.`);
     if (before?.state === "done") throw new Refusal(`Bill ${b.number} is already paid. The receipt is ${before.receipt}.`);
     if (before && (await landed(before.outputs))) return { paid: true, ...summary(b), ...(await finish(account, b, before, undefined, out, once)) };
-    const time = await chainTime();
-    if (time >= b.expiresAt) throw new Refusal(`Bill ${b.number} expired ${iso(b.expiresAt)}. Ask for a new one.`);
-    if (time + LAST_MINUTES >= b.expiresAt) throw new Refusal(`Bill ${b.number} expires ${iso(b.expiresAt)}, in less than ten minutes. The payment could land too late. Ask for a new one.`);
-
-    const amount = BigInt(b.amount);
-    let value = await worth(symbol, amount);
-    if (symbol === "USDT") {
-      const [, said] = /^(\d+(?:\.\d+)?) USDT$/.exec(b.price) ?? [];
-      const price = said ? parseAmount(said) : 0n;
-      if (value > (price * 102n) / 100n || value < (price * 98n) / 100n) throw new Refusal(`The bill says ${b.price}, but asks for shares worth ${formatUnits(value, 18)} USDT.`);
-      value = price; // the shares gain a little every hour, the limits count what the bill says
-    }
+    const amount = BigInt(b.amount), value = await payable(b, symbol);
     const limits = store.limits(), { oneSellerPerDeposit } = rulesOf(limits);
     const ask = { id, to: b.payee, symbol, amount: value };
     checkLimits(limits, ledger, { ...ask, fee: 0n }, now());

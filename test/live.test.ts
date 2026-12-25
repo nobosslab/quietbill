@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, test } from "node:test";
-import { clean, counter, EXAMPLES, limitsFor, mustHold, readConfig, startAgents, visitorOf } from "../src/live.ts";
+import { clean, counter, limitsFor, mustHold, readConfig, startAgents, visitorOf } from "../src/live.ts";
 import type { Agents, Config, End } from "../src/live.ts";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { poseidon1 } from "poseidon-lite/poseidon1";
@@ -19,7 +19,7 @@ import type { Receipt } from "../src/bill.ts";
 import { CHAIN_ID, POOL, TOKENS } from "../src/chain.ts";
 import type { Entry } from "../src/limits.ts";
 import { Store } from "../src/store.ts";
-import { SIZE, translate } from "../src/words.ts";
+import { EXAMPLES } from "../src/market.ts";
 
 /** Calls itself a private copy, and that is all it can. */
 const node = createServer((_, res) => void res.end('{"jsonrpc":"2.0","id":1,"result":"anvil/v1.7.1"}')).listen(0, "127.0.0.1");
@@ -31,19 +31,31 @@ after(() => rmSync(root, { recursive: true, force: true }));
 const closers: (() => void)[] = [];
 afterEach(() => closers.splice(0).forEach((c) => c()));
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const until = async (ok: () => unknown) => { for (let i = 0; !(await ok()); i++) { assert.ok(i < 400, "waited too long"); await nap(5); } };
+const until = async (ok: () => unknown) => { for (let i = 0; !(await ok()); i++) { assert.ok(i < 4000, "waited too long"); await nap(5); } };
 
 let n = 0;
 /** A counter, its agents, and what they did. `play` says how one try ends; money leaves when `pay` is called.
  * Ports stay below 32768, from there on Linux takes them for outgoing connections. */
-async function open(change: Partial<Config> = {}, play?: (o: { url: string; text: string; pay: () => void; on: (s: any) => void; tries: number }) => Promise<End> | End, old: { folder?: string; entries?: Entry[]; pause?: number } = {}) {
+async function open(change: Partial<Config> = {}, play?: (o: { url: string; text: string; pay: () => void; on: (s: any) => void; tries: number }) => Promise<End> | End, old: { folder?: string; entries?: Entry[]; pause?: number; passes?: Map<string, number> } = {}) {
   const port = 10_000 + Math.floor(Math.random() * 10_000), folder = old.folder ?? join(root, String(++n));
-  const c: Config = { real: false, port, origins: ["https://our.page"], addressHeader: "x-real-ip", buyer: join(root, "b"), seller: join(root, "s"), folder, price: "0.0002", fee: "0.0001", perDay: 100, total: 100, queue: 3, text: 200, perAddress: 100, ...change };
-  const w = { entries: old.entries ?? [], up: true, running: 0, most: 0, tries: [] as string[], log: [] as string[] };
+  const c: Config = { real: false, port, origins: ["https://our.page"], addressHeader: "x-real-ip", buyer: join(root, "b"), seller: join(root, "s"), folder, price: "0.0002", fee: "0.0001", uses: 1, perDay: 100, total: 100, together: 100, judges: { word: "", perDay: 0, total: 0, together: 0 }, queue: 3, text: 200, perAddress: 100, ...change };
+  const w = { entries: old.entries ?? [], up: true, running: 0, most: 0, tries: [] as string[], log: [] as string[], look: undefined as undefined | (() => Promise<unknown>), passes: old.passes ?? new Map<string, number>(), used: [] as string[], refuse: "" };
   const agents: Agents = {
     seller: () => (w.up ? "http://127.0.0.1:9/" : undefined),
     payments: () => [...w.entries],
+    asked: async (text) => (await w.look?.(), text === "nothing" ? { error: "Nobody trades this." } : { text: text === "cake" ? "CAKE" : text }),
     close: () => {},
+    pass: (url) => (w.passes.has(url) ? { left: c.uses - w.passes.get(url)!, of: c.uses } : undefined),
+    async use(url, text, on) {
+      const at = url.split("?")[0]!, n = w.passes.get(at);
+      w.used.push(url);
+      await nap(5);
+      if (w.refuse || n === undefined || n >= c.uses) return { say: "failed", paid: "no", expired: false, why: w.refuse || "the pass is used up" };
+      w.passes.set(at, n + 1);
+      on({ say: "bill", number: "QB-1", price: "0.0002 BNB" });
+      on({ say: "receipt", receipt: { transaction: `0x${"ab".repeat(32)}` } as Receipt, fee: "0.00005 BNB" });
+      return { say: "goods", text: `goods for ${text}` };
+    },
     async buy(url, text, on) {
       w.tries.push(url);
       w.most = Math.max(w.most, ++w.running);
@@ -54,6 +66,7 @@ async function open(change: Partial<Config> = {}, play?: (o: { url: string; text
         on({ say: "bill", number: "QB-1", price: "0.0002 BNB" });
         pay();
         on({ say: "receipt", receipt: { transaction: `0x${"ab".repeat(32)}` } as Receipt, fee: "0.00005 BNB" });
+        if (c.uses > 1) w.passes.set(url, 1);
         return { say: "goods", text: `goods for ${text}` };
       } finally { w.running--; }
     },
@@ -91,10 +104,29 @@ test("too long, empty and foreign texts are refused before any agent moves", asy
   assert.equal((await s.order(`${word}ab`)).status, 400);
   assert.match((await s.order("🙂".repeat(201))).body.error, /201 characters long, 200 is the most/);
   for (const text of ["", "  \n\u200b\u202e ", 7, null, undefined, { a: 1 }]) assert.equal((await s.order(text)).status, 400);
-  assert.match((await s.order("qwer asdf zxcv work")).body.error, /knows 1 of your 4/);
+  assert.deepEqual([(await s.order("nothing")).status, (await s.order("nothing")).body.error], [400, "Nobody trades this."]);
   assert.equal((await s.order("x".repeat(5000))).status, 413);
   assert.equal(s.w.tries.length, 0);
   assert.equal((await s.order(`${word.slice(0, 195)}works`)).status, 202, "200 exactly");
+});
+
+test("while the seller is asked what an order is worth, nobody else's place is given away", async () => {
+  const s = await open({ total: 1 });
+  let go = () => {}, asks = 0;
+  const open_ = new Promise<void>((r) => (go = r));
+  s.w.look = async () => (asks++, await open_);
+  const both = [s.order(HARVEST, "10.4.0.1"), s.order(HARVEST, "10.4.0.2")];
+  await until(() => asks === 2);
+  go();
+  assert.deepEqual((await Promise.all(both)).map((a) => a.status).sort(), [202, 503], "one place, one purchase");
+  await until(() => s.w.entries.length === 1);
+  const down = await open();
+  down.w.look = async () => { throw new Error("down"); };
+  assert.match((await down.order(HARVEST)).body.error, /chain does not answer right now/);
+  // The same id again is the same order, although the seller calls it by another name than the visitor did.
+  const same = await open(), id = "ab".repeat(16), send = () => same.send("live", { method: "POST", body: JSON.stringify({ text: "cake", id }), headers: { "content-type": "application/json", origin: "https://our.page" } });
+  assert.deepEqual([(await send()).status, (await send()).status, same.w.tries.length <= 1], [202, 200, true]);
+  assert.equal((await same.end(id)).goods, "goods for CAKE");
 });
 
 test("the cap: after the last purchase the page gets that one, also after a restart", async () => {
@@ -127,14 +159,58 @@ test("a day has its own cap, and yesterday does not count", async () => {
   assert.match(no.body.error, /next one is possible at \d\d:\d\d UTC/);
 });
 
-test("a quarter of the day's purchases in six hours, then a pause, so one busy hour does not close the day", async () => {
-  const at = Math.floor(Date.now() / 1000), entry = (ago: number) => ({ id: String(ago), at: at - ago }) as Entry;
-  const full = await open({ perDay: 12 }, undefined, { entries: [entry(21_000), entry(9_000), entry(60)] });
-  const no = await full.order(HARVEST);
-  assert.deepEqual([no.status, no.body.why, full.w.tries.length], [503, "day", 0]);
-  assert.match(no.body.error, /The 3 live purchases of these six hours have been made\. The next one is possible at \d\d:\d\d UTC/);
-  const free = await open({ perDay: 12 }, undefined, { entries: [entry(21_700), entry(9_000), entry(60)] });
-  assert.equal((await free.end((await free.order(HARVEST)).body.id)).state, "done");
+test("one every three hours, so nobody can use up the day in a minute; and the page is told when", async () => {
+  const at = Math.floor(Date.now() / 1000), entry = (ago: number) => ({ id: String(ago), at: at - ago }) as Entry, eight = { perDay: 8, together: 1 };
+  const shut = await open(eight, undefined, { entries: [entry(30_000), entry(10_000)] }), no = await shut.order(HARVEST), now = await shut.status();
+  assert.deepEqual([no.status, no.body.why, shut.w.tries.length], [503, "day", 0]);
+  assert.match(no.body.error, /One live purchase every 3 hours is on us\. The next one is possible at \d\d:\d\d UTC/);
+  assert.ok(Math.abs(Date.parse(now.next) / 1000 - (at + 800)) < 5, `three hours after the last one, not ${now.next}`);
+  assert.deepEqual([now.left.now, now.left.today, now.hours], [0, 6, 3]);
+  const free = await open(eight, undefined, { entries: [entry(10_900)] });
+  assert.deepEqual([(await free.status()).left.now, (await free.status()).open], [1, true]);
+  const two = await Promise.all(["10.8.0.1", "10.8.0.2"].map((ip) => free.order(HARVEST, ip)));
+  assert.deepEqual(two.map((a) => a.status).sort(), [202, 503], "one is ready, two want it");
+  assert.equal((await free.end(two.find((a) => a.body.id)!.body.id)).state, "done");
+  // Purchases of an older rule that came close together do not close it for days.
+  const old = await open(eight, undefined, { entries: [entry(11_000), entry(10_990), entry(10_980)] });
+  assert.equal((await old.status()).open, true);
+  // Three at once, then a pause.
+  const burst = await open({ perDay: 8, together: 3 });
+  for (const ip of ["1", "2", "3"]) assert.equal((await burst.end((await burst.order(HARVEST, `10.8.1.${ip}`)).body.id)).state, "done");
+  assert.equal((await burst.order(HARVEST, "10.8.1.4")).body.why, "day");
+});
+
+test("judges have a share of their own that strangers cannot use up, and it is part of the whole", async () => {
+  const change = { perDay: 6, total: 10, together: 2, perAddress: 9, judges: { word: "for-the-judges", perDay: 3, total: 4, together: 3 } };
+  const s = await open(change), judge = (ip: string, word = "for-the-judges") => s.send("live", { method: "POST", body: JSON.stringify({ text: HARVEST, for: word }), headers: { "content-type": "application/json", origin: "https://our.page", "x-real-ip": ip } });
+  for (const ip of ["1", "2"]) await s.end((await s.order(HARVEST, `10.9.0.${ip}`)).body.id);
+  assert.equal((await s.order(HARVEST, "10.9.0.3")).body.why, "day", "strangers have used up theirs");
+  assert.equal((await judge("10.9.0.3", "for-the-judge")).status, 503, "a wrong word is a stranger's");
+  const at = async (word: string) => (await s.send(`live?for=${word}`)).body;
+  assert.deepEqual([(await at("for-the-judges")).open, (await at("for-the-judges")).left, (await at("x")).open], [true, { now: 3, today: 3, ever: 4 }, false]);
+  for (const ip of ["4", "5", "6"]) assert.equal((await s.end((await judge(`10.9.0.${ip}`)).body.id)).state, "done");
+  assert.match((await judge("10.9.0.7")).body.error, /3 live purchases a day are kept for judges\. The next one is possible at/);
+  assert.deepEqual([(await s.status()).left.today, (await s.status()).left.ever], [1, 4], "what judges bought is not taken from the others");
+  assert.deepEqual(JSON.stringify(await s.status()).includes("for-the-judges"), false);
+  // The same after a restart, and the wallet's own limit still covers both.
+  s.shop.close();
+  const again = await open(change, undefined, { folder: s.c.folder, entries: s.w.entries });
+  assert.deepEqual([(await again.send("live?for=for-the-judges")).body.left, (await again.status()).left], [{ now: 0, today: 0, ever: 1 }, { now: 0, today: 1, ever: 4 }]);
+  assert.equal(limitsFor(s.c, `0x${"1".repeat(40)}`).BNB!.day, "0.0018");
+});
+
+test("the page chooses the id: an order whose answer got lost is found again, and sent twice it buys once", async () => {
+  const s = await open(), id = "0123456789abcdef".repeat(2);
+  const send = (body: object, ip = "10.10.0.1") => s.send("live", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", origin: "https://our.page", "x-real-ip": ip } });
+  assert.equal((await s.send(`live/${id}`)).status, 404, "never arrived");
+  const [a, b] = await Promise.all([send({ text: HARVEST, id }), send({ text: HARVEST, id })]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 202]);
+  assert.deepEqual([a.body.id, b.body.id], [id, id]);
+  assert.equal((await s.end(id)).state, "done");
+  assert.equal((await send({ text: HARVEST, id })).body.goods, `goods for ${HARVEST}`);
+  assert.equal((await send({ text: "Good work needs no audience.", id }, "10.10.0.2")).status, 409);
+  assert.equal(s.w.entries.length, 1);
+  for (const wrong of ["", "x", id.toUpperCase(), `${id}0`, 7, null, {}]) assert.equal((await send({ text: HARVEST, id: wrong }, "10.10.0.3")).status, 400);
 });
 
 test("many visitors at once: one purchase at a time, the queue ends, the cap holds", async () => {
@@ -292,6 +368,15 @@ test("a crash in the middle: the next process goes on with the same order first"
   assert.equal((await again.end(body.id)).goods, "goods for My friend has a dog.");
   assert.equal(again.w.tries[0], s.w.tries[0]);
   assert.equal(again.w.entries.length, 1);
+  assert.equal((await again.status()).last.restarted, true, "the page can say why this one took longer");
+  // A judge's stays a judge's.
+  const change = { perDay: 3, total: 9, judges: { word: "for-the-judges", perDay: 1, total: 4, together: 1 } }, never = async ({ pay }: { pay: () => void }) => (pay(), await new Promise(() => {}), failed("maybe"));
+  const j = await open(change, never), post = await j.send("live", { method: "POST", body: JSON.stringify({ text: HARVEST, for: "for-the-judges" }), headers: { "content-type": "application/json", origin: "https://our.page" } });
+  await until(() => j.w.entries.length === 1);
+  j.shop.close();
+  const on = await open(change, undefined, { folder: j.c.folder, entries: j.w.entries });
+  await on.end(post.body.id);
+  assert.deepEqual([(await on.status()).left.today, (await on.send("live?for=for-the-judges")).body.left.today], [2, 0]);
 });
 
 test("a paid order waits behind STOP and is not forgotten, and its time counts from the order", async () => {
@@ -432,7 +517,7 @@ test("the config and the wallet's own limits have to agree, and real money needs
   const good = { ...readConfig(join(import.meta.dirname, "../live.json")), price: "0.0002", fee: "0.0001", perDay: 20 };
   assert.equal(good.real, false, "the file in the repository spends nothing");
   const bad = (change: object) => { const f = join(root, "bad.json"); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(join(import.meta.dirname, "../live.json"), "utf8")), ...change })); return () => readConfig(f); };
-  for (const change of [{ price: 0.1 }, { price: "1" }, { total: "60" }, { totl: 5 }, { queue: 50 }, { text: 500 }, { origins: ["*"] }, { seller: "../quietbill-live/buyer" }]) assert.throws(bad(change));
+  for (const change of [{ price: 0.1 }, { price: "1" }, { total: "60" }, { totl: 5 }, { queue: 50 }, { text: 500 }, { origins: ["*"] }, { seller: "../quietbill-live/buyer" }, { together: 0 }, { judges: null }, { judges: { word: "short", perDay: 1, total: 1, together: 1 } }, { judges: { word: "", perDay: 99, total: 0, together: 0 } }]) assert.throws(bad(change));
   const payee = "0x5351417dd6C51B2F56e29914b91D7c2BD1916431", right = limitsFor(good, payee);
   assert.deepEqual(right, { BNB: { bill: "0.0002", day: "0.006", fee: "0.0001" }, payees: [payee] });
   mustHold(good, right, payee);
@@ -450,13 +535,61 @@ test("the config and the wallet's own limits have to agree, and real money needs
   assert.deepEqual([copy.network, copy.rpc], ["copy", COPY], "a copy is never called real");
 });
 
-test("the word list", () => {
-  assert.ok(SIZE > 700);
-  for (const [en, de] of [
-    [HARVEST, "Die Ernte war gut in diesem Jahr."], [EXAMPLES[1], "Gute Arbeit braucht kein Publikum."], [EXAMPLES[2], "Der Preis bleibt zwischen uns."],
-    ["The quick brown fox jumps over the lazy dog.", "Der schnelle braune Fuchs springt über den faulen Hund."],
-    ["The seller does not see my wallet, GPT-9!", "Der Verkäufer sieht nicht meine Brieftasche, [GPT]-9!"],
-  ]) assert.equal(translate(en!).text, de);
-  for (const odd of ["", "don't", "do not", "the the", "🙂", "' - '", "constructor __proto__ toString", "in", "to"]) assert.equal(typeof translate(odd).text, "string");
-  assert.equal(translate("constructor toString").known, 0);
+// ---- one payment, many visitors ----
+
+test("one payment buys a pass: the next visitors use it, pay nothing, and see whose number they have", async () => {
+  const s = await open({ uses: 4, perDay: 1, total: 9, together: 1 });
+  const first = await s.end((await s.order("CAKE")).body.id);
+  assert.deepEqual([first.state, first.free, first.pass, s.w.entries.length], ["done", undefined, undefined, 1]);
+  const now = await s.status();
+  assert.deepEqual([now.open, now.pays, now.pass, now.why, now.uses], [true, false, { left: 3, of: 4 }, undefined, 4]);
+  assert.ok(Date.parse(now.next) > Date.now() + 23 * 3600_000, "says when the next payment is possible");
+  for (const n of [2, 3, 4]) {
+    const { status, body } = await s.order(`token ${n}`, `10.0.1.${n}`), job = await s.end(body.id);
+    assert.deepEqual([status, job.state, job.free, job.pass, job.goods], [202, "done", true, { n, of: 4 }, `goods for token ${n}`]);
+    assert.deepEqual([job.steps.map((x: any) => x.step), job.receipt.transaction, job.fee], [["asked", "goods"], first.receipt.transaction, "0.00005 BNB"]);
+  }
+  assert.deepEqual([s.w.entries.length, s.w.tries.length, s.w.used.length], [1, 1, 3], "one payment, three requests");
+  assert.ok(s.w.used.every((u) => u.startsWith(`${s.w.tries[0]}?`)), "all at the address of the pass");
+  const last = await s.status(), late = await s.order("CAKE");
+  assert.deepEqual([last.open, last.pays, last.why, late.status], [false, false, "day", 503]);
+  assert.ok(!JSON.stringify([now, last]).includes(first.id), "nobody can look up the purchase of the first visitor");
+});
+test("a visitor gets one payment a day, then at most half of a pass, and a judge pays while there is something left", async () => {
+  const s = await open({ uses: 6, perDay: 9, total: 20, together: 9, perAddress: 1, judges: { word: "a-pretend-word", perDay: 1, total: 5, together: 1 } });
+  const one = [];
+  for (let i = 0; i < 5; i++) { const { status, body } = await s.order("CAKE", "10.0.0.7"); one.push([status, body.error?.slice(0, 28) ?? (await s.end(body.id)).free]); }
+  assert.deepEqual(one, [[202, undefined], [202, true], [202, true], [202, true], [429, "That was 3 requests out of o"]]);
+  const judge = async () => { const { body } = await s.send("live", { method: "POST", body: JSON.stringify({ text: "CAKE", for: "a-pretend-word" }), headers: { "content-type": "application/json", origin: "https://our.page", "x-real-ip": "10.0.0.8" } }); return s.end(body.id); };
+  assert.deepEqual([(await judge()).free, (await judge()).free, s.w.entries.length], [undefined, true, 2]);
+});
+test("who comes while a payment runs waits for its pass, and pays nothing when that payment fails", async () => {
+  let go = () => {}; const gate = new Promise<void>((r) => (go = r));
+  const good = await open({ uses: 3, perDay: 1, total: 9, together: 1 }, async ({ url, pay, on }) => { await gate; on({ say: "bill", number: "QB-1", price: "0.0002 BNB" }); pay(); good.w.passes.set(url, 1); return { say: "goods", text: "x" }; });
+  const a = await good.order("CAKE", "10.0.0.1"), b = await good.order("BTCB", "10.0.0.2"), c = await good.order("TWT", "10.0.0.3"), d = await good.order("ETH", "10.0.0.4");
+  assert.deepEqual([a.status, b.status, c.status, d.status, d.body.why], [202, 202, 202, 503, "day"], "two more fit into the pass, the third does not");
+  go();
+  assert.deepEqual([(await good.end(b.body.id)).pass, (await good.end(c.body.id)).pass, good.w.entries.length], [{ n: 2, of: 3 }, { n: 3, of: 3 }, 1]);
+  let open2 = () => {}; const gate2 = new Promise<void>((r) => (open2 = r));
+  const poor = await open({ uses: 3, perDay: 1, total: 9, together: 1 }, async () => { await gate2; return failed("no", "Not enough approved money in the pool: 1 needed with the fee, 0 can be spent in one payment."); });
+  const x = await poor.order("CAKE", "10.0.0.1"), y = await poor.order("BTCB", "10.0.0.2");
+  open2();
+  assert.match((await poor.end(x.body.id)).error, /no money left/);
+  assert.equal((await poor.end(y.body.id)).error, "The pass is used up. Nothing was paid.");
+  assert.deepEqual([poor.w.entries.length, poor.w.used.length], [0, 0]);
+});
+test("a pass outlives a restart, STOP closes it too, and a request that fails twice counts for nobody", async () => {
+  const a = await open({ uses: 5, perDay: 1, total: 9, together: 1 });
+  await a.end((await a.order("CAKE")).body.id);
+  a.shop.close();
+  const b = await open({ uses: 5, perDay: 1, total: 9, together: 1 }, undefined, { folder: a.c.folder, entries: a.w.entries, passes: a.w.passes });
+  assert.deepEqual([(await b.status()).pass, (await b.end((await b.order("BTCB")).body.id)).pass], [{ left: 4, of: 5 }, { n: 2, of: 5 }]);
+  const stop = join(b.c.folder, "STOP");
+  writeFileSync(stop, "");
+  assert.deepEqual([(await b.status()).open, (await b.status()).why, (await b.order("TWT")).status], [false, "stopped", 503]);
+  rmSync(stop);
+  b.w.refuse = "127.0.0.1:9 does not answer: gone.";
+  for (let i = 0; i < 5; i++) assert.match((await b.end((await b.order("TWT", "10.0.0.9")).body.id)).error, /The selling agent does not answer\. Nothing was paid\./);
+  b.w.refuse = "";
+  assert.deepEqual([(await b.end((await b.order("TWT", "10.0.0.9")).body.id)).pass, b.w.entries.length], [{ n: 3, of: 5 }, 1]);
 });

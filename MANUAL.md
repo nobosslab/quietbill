@@ -1,0 +1,111 @@
+# Quiet Bill, the manual
+
+What it is and what it protects is in the [README](README.md).
+
+## Commands
+
+Needs Node 24 or newer. `npm install -g github:nobosslab/quietbill` brings the command `quietbill`, in a clone `node src/cli.ts` is the same. Both agents run `setup`, put a little BNB on the address it shows and run `setup --send` once. Then:
+
+| Command | |
+|---|---|
+| `setup [--send]` | makes a wallet and `limits.json`, shows balances; `--send` registers the address in the pool's keystore |
+| `deposit AMOUNT [--token USDT] [--send]` | BNB from 0.02, USDT from about 10 (the pool keeps it as ppUSDT) |
+| `status` | what can be spent, what still waits for the pool's screening, how many others have put in money since your last deposit, how many sellers have seen each deposit, and which passes are open |
+| `sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token USDT] [--type T] [--url U]` | sells what a command prints. `--type` is its content type, `--url` the public address when a web server stands in front. With `--uses` one payment of PRICE is a [pass](#one-payment-for-many-requests) for N requests. The request body goes to its standard input. It listens on this machine only: put a web server with https and a request limit in front, one that lets headers of 8 kB pass. A bill names the shop by text and command: when you change one of them, bills that are paid but not collected yet are refused |
+| `buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]` | buys. `--max` is the highest price, the relayer's fee comes on top. Without it only the terms are shown and nothing is paid, also before there is any wallet. An open pass for this address is used first. The same command again goes on where it stopped, or shows the goods bought before. `--again` buys anew, and the new goods take the place of the old ones. `--link` pays also when the seller could then link you to other purchases, see [what can leak](README.md#what-can-leak-and-what-the-program-does-about-it) |
+| `bill AMOUNT --for TEXT [--days N] [--to PAYER] [--token USDT] [--out FILE]` | writes and signs a bill |
+| `pay FILE [--send] [--link]` | checks the bill, shows the fee and what others could guess; `--send` pays |
+| `inbox` | which of my bills are paid |
+| `check FILE` | checks a receipt |
+| `withdraw AMOUNT ADDRESS [--token USDT] [--send]` | takes money out to any address, through the relayer |
+| `rescue [--waiting] [--send]` | takes back, in public, deposits the pool refused, with `--waiting` also undecided ones |
+| `live FILE` | [a counter for a web page](#a-counter-of-your-own) |
+| `mcp` | status, bill, pay, buy, inbox and check as MCP tools; `pay` needs `confirm: true`, `buy` needs `max` |
+
+Without `--send`, `--max` or `confirm: true` nothing is spent, except requests of a pass that is paid already. `limits.json` holds the most for one payment, for 24 hours and for a fee, if you want a list of `payees`, and two rules about privacy, `othersSinceDeposit` and `oneSellerPerDeposit`. Without that file nothing can be paid. For an agent: `claude mcp add quietbill -- quietbill mcp`.
+
+Everything lives in `~/.quietbill` (`QUIETBILL_HOME`). The wallet key is a plain file there that only you can read, or comes from `QUIETBILL_KEY`. Use a wallet with little money.
+
+**Back up the folder.** The keys to money received through bills are only in `notes.json`, for a shop also in `quotes/` until the bill is paid. The wallet key alone cannot bring them back.
+
+An agent with a shell under the same user could change `limits.json` or read the key. To hold it to the limits, run the MCP server under another user or on another machine, so that it gets only the six tools.
+
+The first proof downloads its circuit (about 20 MB for a payment) and compares it with the checksum in the SDK.
+
+
+## Hide your internet address
+
+```
+export QUIETBILL_PROXY=http://127.0.0.1:9080     # a proxy that knows CONNECT. For Tor: HTTPTunnelPort 9080 in torrc
+```
+
+Then the command and the MCP server send everything through it: to the seller, the relayer, the screening service, the chain node and the server with the circuit files. The proxy looks up the names too. Only addresses on this machine go directly. When the proxy is gone, nothing goes out: a [test](test/proxy.test.ts) watches every connection of the process. We have tried it with a plain proxy and the real servers, not with a purchase through Tor. One of them may refuse Tor's addresses, then nothing is paid.
+
+The seller still sees when you ask, and requests from one deposit still share its label. In a program of your own set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` before Node starts, `quietbill()` says so when they are missing.
+
+## One payment for many requests
+
+A payment takes about ten seconds and costs the relayer's fee, 0.00005 BNB in December 2026. For an agent that asks all day a shop can sell passes. The counter on [our page](https://nobosslab.com/quietbill/) buys its goods that way with real money: one payment, ten requests.
+
+```
+quietbill sell 0.02 --for "What a trade costs right now" --uses 50 --run ./quotes.sh
+quietbill buy https://… --data "CAKE" --max "0.02 BNB"
+quietbill buy https://… --data "BTCB"        # Pass: 2 of 50 used, nothing new was paid.
+```
+
+- **The bill says it:** "50 requests until 2027-01-24 02:00 UTC: What a trade costs right now". The seller signs the number and the end, and a bill whose text says something else is refused. A pass lasts 30 days, `--days` changes that.
+- **Every request is signed** with the key of the pass, over the bill, the number of the request and what is asked. So a copied receipt or request buys nothing else. The same request sent twice gets the same answer and counts once. One whose command failed does not count.
+- **`buy` uses an open pass by itself** when the address is the same up to the `?`, also without `--max`, and buys no second one while it is open. The owner's limits count the one payment. `status` lists open passes.
+- **You pay ahead.** A shop that stops answering keeps the money. You then hold its signature under "50 requests" and the proof that you paid, and whoever says that a number was used has to show your signature for it. That an answer never came you cannot prove. `buy` stops there and does not pay such a shop again by itself.
+- **A pass lives in one folder**, in `passes/`, with its key. Whoever loses the folder loses the rest of the pass. Pass and key are deleted at the end or with the last answer. The shop deletes its answers after the end.
+
+
+## With the official x402 client
+
+An agent that already pays with [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch) registers one more scheme. Install it with `npm install github:nobosslab/quietbill`. Wallet, deposit and `limits.json` come from the [commands](#commands) `setup` and `deposit`.
+
+```ts
+import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
+import { quietbill } from "quietbill/x402";
+
+const quiet = quietbill({ max: "0.002 BNB" }); // the highest price, the relayer's fee comes on top
+const client = new x402Client()
+  .register("eip155:56", quiet)
+  .setSpendControls({ allowedAssets: quiet.assets }); // without this it pays in dollar coins only
+const paid = wrapFetchWithPayment(quiet.fetch, client);
+
+const answer = await paid("https://shop.example/", { method: "POST", body: "Good morning" });
+console.log(await answer.text());
+process.exit(); // the prover leaves threads behind
+```
+
+- **The rules are those of `buy`:** signature, `max`, `limits.json`, one deposit per seller (`link: true` allows more), no bill twice. Without `max` the `limits.json` is the only limit.
+- **Why `quiet.fetch`:** the client shows a scheme the price, but not the address, the request or whether the goods came. Without them nobody can tell whether an order was paid before. With another `fetch`, or a client for axios or MCP, nothing is paid.
+- **Passes** work here too: while one is open for the address, a call takes the next number of it, and the client never sees a 402. A buyer without our `fetch` cannot buy one.
+- **When the connection breaks after the payment**, the call fails with "You have paid". The same call again, or `quietbill buy`, sends the same receipt and pays nothing new. Once the goods are here, the same call buys anew.
+- **When a seller also takes a usual public payment** and your client knows that scheme, the client chooses the public one by itself. This turns it around: `client.registerPolicy((_, all) => all.some((a) => a.scheme === "quietbill") ? all.filter((a) => a.scheme === "quietbill") : all)`.
+
+Tested with version 2.35.0. Types come with the package. Goods arrive whole, up to 10 MB, not as a stream.
+
+
+## A counter of your own
+
+[On our page](https://nobosslab.com/quietbill/#counter) a visitor names a token, and our buyer agent buys from our seller agent what a trade in it costs. `npm run live` opens the same on a private copy of BNB Chain, without real money, and prints the address. The first start takes a minute or two. `npm run live -- CAKE` buys once without a browser. On the copy a purchase takes about 9 seconds, and we play the relayer and the screening service ourselves. With the real ones, on a small rented server with two slow cores, it takes about 20, most of it for the proof.
+
+- **The goods:** [src/market.ts](src/market.ts) asks PancakeSwap's own contracts, v2 and v3, for the best route from USDT to the token and back, at 1,000, 10,000 and 100,000 USDT, all in one block. No key, no model, and everybody can ask the same contracts again. Before anything is paid, the counter looks whether anybody trades the token at all.
+- **One payment, several visitors.** What a visitor pays with our money is a [pass](#one-payment-for-many-requests) for `uses` requests, 10 on our page. The first request is that visitor's. Whoever comes while the next payment is not possible yet gets the next one, signed and without a new payment, in two or three seconds. One visitor gets at most half of a pass.
+- **Limits** are in [live.json](live.json): price, payments a day, payments ever, how many may follow each other at once, queue, length, payments a day from one internet address. They come back one by one over the day, so one visitor cannot use up the day at once. `judges` keeps a part of them for people who come with a word in the link. When the pass is used up too, the page shows the last purchase, without what the visitor asked, unless it was one of our examples.
+- **One purchase at a time.** The two agents are processes of their own with a wallet folder each, so when one of them dies the counter goes on. The number of purchases is read from the buyer's ledger, which is written before money leaves, so a crash cannot forget one. The buyer's `limits.json` must say the same again and name our seller as the only payee, otherwise the counter does not open.
+- **When something breaks:** a seller that is down costs nothing. When the payment is made and the answer gets lost, also by a crash, the same order goes on with the same receipt and is not paid again. Meanwhile nobody else can buy, for an hour at most. The page chooses the number of its order, so after a reload or a lost answer it asks for its own purchase and does not start another one.
+- **What our server sees:** the token and the internet address. It keeps the address in memory for a day, to count purchases, and writes it nowhere.
+- **To close it:** put a file `STOP` into its folder, with a time like `2026-12-25T14:43:00Z` in it if the page should say when it opens again, or end the process.
+
+`quietbill live FILE` runs it for real when the file says `"real": true`. It listens on this machine only and wants a web server with https in front, which writes the visitor's address into the header named in `addressHeader` and overwrites what the visitor sent there.
+
+## The tests
+
+`npm run test:offline` plays 138 tests in a minute or two. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
+
+`npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours.
+
+`npm run story` shows one purchase between two agents on such a copy, step by step. `npm run lib` writes `lib/`, plain JavaScript for whoever installs the package, and a test compares it with `src/`.

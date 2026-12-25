@@ -4,6 +4,7 @@
 // order was paid before, or which deposit this seller has seen. So its requests go through `fetch` below. A bill that came another way is refused.
 import type { SchemeNetworkClient } from "@x402/core/types";
 import { Refusal } from "./bill.ts";
+import { mustBeProxied } from "./proxy.ts";
 import type { Receipt } from "./bill.ts";
 import { alone, amountOf, begin, drop, goodsIn, keep, mustAgree, mustBeNew, newKey, openPass, orderAt, orderFrom, PATIENCE, payFor, silent, takeUse, useNow } from "./buy.ts";
 import type { At, Purchase } from "./buy.ts";
@@ -36,6 +37,7 @@ function orderOf({ url, method, headers }: Request, body: Buffer): At {
 }
 
 export function quietbill({ max, link, on, fetch }: Options = {}) {
+  mustBeProxied();
   const most = max === undefined ? undefined : amountOf(max), send: Fetch = fetch ?? ((...a) => globalThis.fetch(...a));
   const how = { ...(link ? { link } : {}), ...(on ? { on } : {}) }, way = { ...how, ...(max === undefined ? {} : { max }) };
   /** By the signature of a bill: the order it came for, the key we made for it and when we began to ask, or why it cannot be paid. */

@@ -129,7 +129,7 @@ const LOOKUPS: Record<string, () => Promise<HTMLElement[]>> = {
     return [
       ...lines,
       line("pass", "Written there", `${bnb(moved.withdrawnValue)} for the relayer, ${moved.nullifierHashes.length} note used up, ${moved.outputCommitments.length} new ones`),
-      line(found.length ? "fail" : "pass", "Not written there", found.length ? `found: ${found.join(", ")}` : `We searched its ${bytes} bytes for both wallets and the amount. None of them is there.`, "", "That nobody can guess. See the next line."),
+      line(found.length ? "fail" : "pass", "Not written there", found.length ? `found: ${found.join(", ")}` : `We searched its ${bytes} bytes, input and events, for both wallets and the amount. None of them is there.`, "", "That nobody can guess. See the next line."),
       line(sameWallet ? "leak" : "unknown", "The deposit before it", `${clock(put.at)}, ${bnb(put.tx.value)} from ${short(put.receipt.from)}`, `${Math.floor(gap / 60)} minutes and ${gap % 60} seconds before the payment, by the wallet that signed our receipt. Nobody else had put in BNB for hours, so whoever guesses "the last deposit" finds our buyer.`),
     ];
   },

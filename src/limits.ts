@@ -123,12 +123,14 @@ export function fewest<N extends Spendable>(all: N[], amount: bigint, fee: bigin
   }
   return { most };
 }
-const tooLittle = (need: bigint, most: bigint) =>
-  new Refusal(`Not enough approved money in the pool: ${formatUnits(need, 18)} needed with the fee, ${formatUnits(most, 18)} can be spent in one payment.`);
+/** Before the relayer has named its fee, the first look is at the amount alone. */
+const needed = (amount: bigint, fee: bigint) => `${formatUnits(amount + fee, 18)} needed${fee ? " with the fee" : ", and the relayer's fee on top"}`;
+const tooLittle = (amount: bigint, fee: bigint, most: bigint) =>
+  new Refusal(`Not enough approved money in the pool: ${needed(amount, fee)}, ${formatUnits(most, 18)} can be spent in one payment.`);
 /** For a withdrawal. Nobody gets to see a label there, so any deposit will do. */
 export function pickNotes<N extends Spendable>(all: N[], amount: bigint, fee: bigint, payNotes: boolean): N[] {
   const { notes, most } = fewest(all, amount, fee, payNotes);
-  if (!notes) throw tooLittle(amount + fee, most);
+  if (!notes) throw tooLittle(amount, fee, most);
   return notes;
 }
 
@@ -158,6 +160,6 @@ export function pickFor<N extends Spendable>(all: N[], amount: bigint, fee: bigi
   const found = alone(quiet.filter((d) => d.here)) ?? alone(quiet) ?? together(quiet) ?? alone(allowed) ?? together(allowed);
   if (found) return found;
   if (allowed.length < deposits.length && fewest(all, amount, fee, true).notes)
-    throw new Refusal(`limits.json allows one seller per deposit, and the deposits that no other seller has seen hold too little: ${formatUnits(amount + fee, 18)} needed with the fee. Put in another one, and long before you need it: a payment soon after a deposit is easy to guess.`);
-  throw tooLittle(amount + fee, fewest(all, amount, fee, true).most);
+    throw new Refusal(`limits.json allows one seller per deposit, and the deposits that no other seller has seen hold too little: ${needed(amount, fee)}. Put in another one, and long before you need it: a payment soon after a deposit is easy to guess.`);
+  throw tooLittle(amount, fee, fewest(all, amount, fee, true).most);
 }

@@ -78,7 +78,7 @@ th,td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-top:1px
 th{font:700 20px/1.35 Form,sans-serif;width:190px}
 footer{margin-top:104px;padding-bottom:56px;color:var(--dim);font-size:16px}
 [hidden]{display:none!important}
-#judges{margin-top:64px}#judges table{max-width:none;table-layout:fixed}#judges thead th:first-child{width:250px}#judges thead th:last-child{width:auto}
+#judges{margin-top:88px}#judges table{max-width:none;table-layout:fixed}#judges thead th:first-child{width:250px}#judges thead th:last-child{width:auto}
 thead th{font-size:16px;font-weight:500;color:var(--dim);border-top:0;padding-bottom:6px}
 #judges td:nth-child(2),#judges thead th:nth-child(2){width:80px}#judges tbody td:nth-child(2){font:700 20px/1.35 Form,sans-serif}
 #counter{margin-top:88px}
@@ -89,9 +89,11 @@ thead th{font-size:16px;font-weight:500;color:var(--dim);border-top:0;padding-bo
 .ask input:focus-visible{outline:3px solid var(--light);outline-offset:3px}
 .under{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;max-width:none;color:var(--dim);font-size:15px}
 #terms{display:block;max-width:86ch}
-#count.over{color:var(--pink);font-weight:600}
+.deal .goods{white-space:pre-line}
 button.link{background:none;color:var(--light);padding:0;margin-left:10px;font:400 15px/1.5 Text,sans-serif;text-decoration:underline;text-underline-offset:3px}
-#says{margin:18px 0 0;min-height:28px;font-weight:600}
+#says{margin:18px 0 0;min-height:28px;font-weight:600;scroll-margin-top:12px}
+/* While a purchase of the visitor is on the page, its state stays in sight above the slips. */
+#counter.yours #says{position:sticky;top:0;z-index:2;max-width:none;margin:8px -24px 0;padding:10px 24px;background:var(--desk);border-bottom:1px solid var(--print)}
 .deal .who{margin-top:26px}
 .deal li{transition:opacity .3s}
 .deal li.todo{opacity:.28}.deal li.todo.now{opacity:.6}
@@ -99,7 +101,7 @@ button.link{background:none;color:var(--light);padding:0;margin-left:10px;font:4
 .deal .hash{font:400 14px/1.4 Typed,monospace;color:var(--typed);overflow-wrap:anywhere;margin-top:6px}
 #d-receipt{margin-top:12px}#mine{background:var(--print);color:var(--white);font-size:17px;padding:10px 14px}
 header .row{margin-top:26px}
-#film{margin-top:72px}#film .note{padding:0}#film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--edge)}
+#film{margin-top:88px}#model{margin-top:88px}#film .note{padding:0}#film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--edge)}
 #steps{margin-top:88px}#steps .who{margin-top:26px}
 #walk{gap:10px 0;padding-bottom:6px}
 #walk>li{display:block;padding:0;scroll-margin-top:14px}
@@ -137,6 +139,7 @@ header .row{margin-top:26px}
 .leaks .line{grid-template-columns:132px 1fr}.leaks .line>b{font:400 15px/1.45 Typed,monospace;color:var(--typed)}.leaks .line:first-child{border-top:0}.leaks .line p{margin:0}
 .leaks .us p{font-weight:600}.leaks .sum-up{border-top:1px solid var(--print);padding-top:10px}
 .leaks tr{scroll-margin-top:14px}
+.more{margin-top:18px}.more summary{font:700 20px/1.35 Form,sans-serif;cursor:pointer;width:fit-content;padding:8px 0}
 @media (max-width:860px){.result{scroll-margin-top:200px}.leaks th{width:150px}.leaks thead th:nth-child(2){width:42%}.chain,.desk,.two{grid-template-columns:minmax(0,1fr)}.chain{gap:14px}.buyer{grid-column:1/12}.seller{grid-column:2/13}section{margin-top:76px}.brand{margin:24px 0 36px}textarea{height:200px}}
 @media (max-width:860px){#walk .buyer{grid-column:1/12}#walk .seller{grid-column:2/13}}
 @media (max-width:640px){#walk .buyer,#walk .seller{grid-column:1/13}#walk .buyer{margin-right:10px}#walk .seller{margin-left:10px}#walk .knows{grid-template-columns:minmax(0,1fr)}#walk .knows div{border-left:0;border-top:1px solid var(--print)}#walk .knows div:first-child{border-top:0}#walk h3 button{padding:13px 14px 12px;flex-wrap:wrap;gap:6px 10px}#walk h3 .http{font-size:22px}#walk h3 .http span{font-size:17px;display:block}#walk .body{padding:0 14px 16px}

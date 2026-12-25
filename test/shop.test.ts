@@ -33,6 +33,19 @@ test("ask, pay, get the goods; the seller does not see the wallet", async () => 
   assert.equal(JSON.parse(readFileSync(got.receipt, "utf8")).owner.wallet, me.address, "our own copy names us");
 });
 
+test("a wallet that cannot pay still sees the price, but never the price of a false bill", async () => {
+  const s = await open("0.9");
+  const poor: any = await buy(s.url, { data: "abc" });
+  assert.deepEqual([poor.paid, poor.price, poor.next], [false, "0.9 BNB", "Nothing was paid."]);
+  assert.match(poor.cannotPay, /limit/);
+  w.notes = [];
+  assert.match((await buy((await open()).url, { data: "abc" }) as any).cannotPay, /Not enough approved money/);
+  const bill = await makeBill({ payer: undefined }), url = await seller(() => ({ ...bill, text: "Something better" }));
+  await assert.rejects(buy(url), /signature is wrong/);
+  await assert.rejects(buy((await open("0.9")).url, { data: "abc", max: "1 BNB" }), /limit/, "with --max it is a failure as before");
+  assert.equal(payments(), 0);
+});
+
 test("the same order again shows the old goods, --again pays anew", async () => {
   const s = await open();
   await buy(s.url, { data: "abc", max: "0.002 BNB" });

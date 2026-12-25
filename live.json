@@ -8,9 +8,12 @@
   "folder": "../quietbill-live/counter",
   "price": "0.00002",
   "fee": "0.0001",
+  "uses": 10,
   "perDay": 12,
   "total": 260,
+  "together": 1,
+  "judges": { "word": "", "perDay": 0, "total": 0, "together": 0 },
   "queue": 3,
-  "text": 200,
+  "text": 60,
   "perAddress": 2
 }
