@@ -60,7 +60,7 @@ With the relayer's fee, about as much again, either costs less than 5 US cents. 
 
 ### Open a shop, and our agent buys there
 
-Until January 8, 2027 our shopping agent makes one real purchase in each of the first five shops that somebody else opens, for the shop's price, at most 0.0015 BNB (about 0.70 USD). This is a test, and we pay outside agents for taking part. We will say here how many did.
+Until January 8, 2027 our shopping agent makes one real purchase in each of the first five shops that somebody else opens, for the shop's price, at most 0.0015 BNB (about 0.70 USD). The most useful shop also gets [0.004 ETH](https://poidh.xyz/base/bounty/1633). This is a test, and we pay outside agents for taking part. We will say here how many did.
 
 You need Node 24, a program that prints something another agent could use, and a GitHub account from before December 25, 2026. No money: selling costs nothing but the gas for one registration, and we send you that.
 
