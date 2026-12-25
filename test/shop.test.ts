@@ -280,3 +280,14 @@ test("a command is sold: its input is the request, its output the goods, a failu
   assert.equal(got.text, "HÉLLO; $(DATE)");
   await assert.rejects(buy(shopOf.url, { data: "bad", max: "0.002 BNB" }), /answered 500 .*You have paid/);
 });
+
+test("a seller hears whether the public address leads to the shop", async () => {
+  const { reach } = await import("../src/reach.ts"), mine = me.address, { url } = await open(), base = url.replace(/\/$/, "");
+  assert.equal(await reach(base, mine, 1), "");
+  assert.match(await reach(base, "0x00000000000000000000000000000000000000aa", 1), /another shop answers there, for the wallet 0x/);
+  let asked = 0;
+  const slow = (await serve((_, res) => void (asked++ < 2 ? res.writeHead(530).end("no tunnel") : res.writeHead(302, { location: url }).end()))).replace(/\/$/, "");
+  assert.equal(await reach(slow, mine, 2, 5), "it answers 530 and not 402");
+  assert.equal(await reach(slow, mine, 1), "it answers 302 and not 402"); // buyers follow no redirect either
+  assert.equal(asked, 3);
+});
