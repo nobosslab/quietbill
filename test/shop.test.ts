@@ -291,3 +291,19 @@ test("a seller hears whether the public address leads to the shop", async () => 
   assert.equal(await reach(slow, mine, 1), "it answers 302 and not 402"); // buyers follow no redirect either
   assert.equal(asked, 3);
 });
+
+test("sell --tunnel reads the address, and a tunnel that breaks off gets a new one", async () => {
+  const { tunnel } = await import("../src/tunnel.ts"), told: string[] = [], file = (name: string) => join(home, name);
+  const fake = (name: string, text: string) => (writeFileSync(file(name), `#!/bin/sh\n${text}\n`, { mode: 0o755 }), file(name));
+  // Like the real one: the address comes in pieces, after a line that names cloudflared's own server.
+  const command = fake("tunnel", `echo "$@" >> "${file("asked")}"; n=$(wc -l < "${file("asked")}" | tr -d " ")
+    echo "INF https://api.trycloudflare.com/tunnel" >&2; printf "INF | https://shop-$n.trycloud" >&2; sleep 0.1; echo "flare.com |" >&2; [ $n = 1 ] && sleep 0.3 && exit 1; exec sleep 20`);
+  const close = await tunnel(8402, (url) => told.push(url), { command, pause: 10 });
+  assert.deepEqual(told, ["https://shop-1.trycloudflare.com"]);
+  for (let i = 0; told.length < 2 && i < 200; i++) await new Promise((go) => setTimeout(go, 20));
+  close();
+  assert.deepEqual(told, ["https://shop-1.trycloudflare.com", "https://shop-2.trycloudflare.com"]);
+  assert.equal(readFileSync(file("asked"), "utf8").split("\n")[0], "tunnel --no-autoupdate --url http://127.0.0.1:8402");
+  await assert.rejects(tunnel(8402, () => {}, { command: file("nowhere") }), /needs the program cloudflared/);
+  await assert.rejects(tunnel(8402, () => {}, { command: fake("no", 'echo "ERR failed to request https://api.trycloudflare.com/tunnel" >&2; exit 1') }), /gave no address\. ERR failed/);
+});

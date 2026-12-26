@@ -12,7 +12,7 @@ export interface Offer {
     /** Content type of the goods, default plain text. */
     type?: string;
     /** Where buyers find it, like "https://shop.example". Behind a web server only its owner knows. It goes into every 402. */
-    url?: string;
+    url?: string | (() => string | undefined);
     /** Sells passes: one payment for so many requests. */
     uses?: number;
     /** How long a pass lasts, default 30 days. */

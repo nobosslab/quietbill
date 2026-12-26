@@ -27,7 +27,7 @@ export interface Offer {
   /** Content type of the goods, default plain text. */
   type?: string;
   /** Where buyers find it, like "https://shop.example". Behind a web server only its owner knows. It goes into every 402. */
-  url?: string;
+  url?: string | (() => string | undefined);
   /** Sells passes: one payment for so many requests. */
   uses?: number;
   /** How long a pass lasts, default 30 days. */
@@ -89,7 +89,7 @@ export async function shop(offer: Offer, make: (request: Request) => Promise<str
   if (uses !== undefined && !(Number.isInteger(uses) && uses >= 2 && uses <= MOST_USES)) throw new Refusal(`--uses must be 2 to ${MOST_USES}.`);
   if (uses !== undefined && !(lasts >= DAY && lasts <= 365 * DAY)) throw new Refusal("--days must be 1 to 365.");
   if (!/^[\w.+-]+\/[\w.+-]+(; ?[\w-]+=[\w-]+)*$/.test(type)) throw new Refusal('--type must be a content type like "application/json".');
-  if (offer.url !== undefined && !/^https?:\/\/[^/?#@\s]+$/.test(offer.url)) throw new Refusal('--url must be like "https://shop.example", without a path.');
+  if (typeof offer.url === "string" && !/^https?:\/\/[^/?#@\s]+$/.test(offer.url)) throw new Refusal('--url must be like "https://shop.example", without a path.');
   const textOf = (until: number) => (uses === undefined ? offer.text : passWords(uses, until) + offer.text);
   // The bill travels in a header, twice packed. Longer ones do not pass through usual web servers.
   if (!offer.text || Buffer.byteLength(JSON.stringify(textOf(now()))) > 400) throw new Refusal(`The text must be there, and shorter than ${uses === undefined ? 400 : 340} bytes.`);
@@ -151,7 +151,7 @@ export async function shop(offer: Offer, make: (request: Request) => Promise<str
       const digest = createHash("sha256").update(JSON.stringify([request.method, request.path])).update(body).digest("hex");
       const asked = requestHash(request.method, request.path, sha256(body)); // what a use of a pass is signed for
       const ask = ({ bill, stamp }: { bill: Bill; stamp: string }, error: string, more = {}) =>
-        answer(402, `${error}\n`, { [REQUIRED]: packRequired(bill, stamp, (offer.url ?? url.origin) + url.pathname.slice(0, 500), type, error), ...more });
+        answer(402, `${error}\n`, { [REQUIRED]: packRequired(bill, stamp, ((typeof offer.url === "function" ? offer.url() : offer.url) ?? url.origin) + url.pathname.slice(0, 500), type, error), ...more });
 
       const paid = req.headers[PAYMENT];
       const forSale = uses === undefined ? `This costs ${offer.price} ${symbol}: ${offer.text}` : `One payment of ${offer.price} ${symbol} buys ${uses} requests: ${offer.text}`;

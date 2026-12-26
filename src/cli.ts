@@ -24,12 +24,13 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         AMOUNT, and LI.FI is asked for the price, also without --send
   rescue [--waiting] [--send]           take back, in public, deposits that the pool refused;
                                         with --waiting also those it has not decided on
-  sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token T] [--type T] [--url U]
+  sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token T] [--type T] [--url U | --tunnel]
                                         sell what a command prints, over http: 402, a bill, then the goods;
                                         the buyer's text goes to its standard input; with --uses one payment of
                                         PRICE is a pass for N requests, good for --days, 30 if you do not say;
                                         --type application/json when it is not plain text; --url https://shop.example
-                                        when a web server stands in front
+                                        when a web server stands in front, --tunnel for an address from
+                                        cloudflared, no account needed, a new one with every start
   buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]
                                         buy from such an address, --max is the highest price; without it
                                         only the terms are shown; --again repeats an old purchase; an open
@@ -75,7 +76,7 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
-      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, as: { type: "string" }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" },
+      token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, as: { type: "string" }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" }, tunnel: { type: "boolean", default: false },
     },
   });
   const [command, ...args] = positionals;
@@ -143,12 +144,23 @@ async function main(argv: string[]): Promise<number> {
       if (!v.for || !v.run) throw new Refusal("What do you sell? Add --for TEXT and --run COMMAND.");
       if (v.days !== undefined && v.uses === undefined) throw new Refusal("--days says how long a pass lasts. Add --uses N, or leave it out.");
       const pass = v.uses === undefined ? {} : { uses: Number(v.uses), ...(v.days === undefined ? {} : { days: Number(v.days) }) };
-      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes), ...(v.type === undefined ? {} : { type: v.type }), ...(v.url === undefined ? {} : { url: v.url.replace(/\/$/, "") }), ...pass }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
+      if (v.tunnel && v.url) throw new Refusal("--tunnel finds the address itself. Leave --url out.");
+      let url = v.url?.replace(/\/$/, "");
+      const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes), ...(v.type === undefined ? {} : { type: v.type }), ...(v.tunnel ? { url: () => url } : url === undefined ? {} : { url }), ...pass }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
       console.log(`Selling ${v.uses === undefined ? "" : `passes for ${v.uses} requests, `}"${v.for}" for ${args[0]} ${token} at ${shop.url}`);
-      if (v.url) {
-        const url = v.url.replace(/\/$/, ""), why = await (await import("./reach.ts")).reach(url, core.store.account().address);
-        console.log(why ? `${url} does not lead here yet: ${why}. The shop stays open. Look whether your web server or tunnel runs and sends requests to this port.` : `Open: ${url} leads here, buyers get your bill.`);
-      } else console.log("It answers only on this machine. Put it behind a web server with https to sell to others, and say its address with --url.");
+      const look = async (at: string) => {
+        const why = await (await import("./reach.ts")).reach((url = at), core.store.account().address, 8, 5_000, v.tunnel ? 12_000 : 0);
+        console.log(why ? `${at} does not seem to lead here yet: ${why}. The shop stays open. Look whether your web server or tunnel runs and sends requests to this port.` : `Open: ${at} leads here, buyers get your bill.`);
+      };
+      if (v.tunnel) {
+        // A supervisor stops us with SIGTERM, and the tunnel has to end with us.
+        for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(s, () => process.exit(0));
+        await (await import("./tunnel.ts")).tunnel(Number(new URL(shop.url).port), (at) => {
+          console.log(`Public address until this command ends: ${at}`);
+          void look(at);
+        });
+      } else if (url) await look(url);
+      else console.log("It answers only on this machine. Put it behind a web server with https to sell to others, and say its address with --url. Or add --tunnel.");
       return new Promise(() => {}); // until somebody stops it
     }
     case "buy": {
