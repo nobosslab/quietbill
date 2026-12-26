@@ -63,7 +63,7 @@ With the relayer's fee, about as much again, either costs less than 5 US cents. 
 <a id="open-a-shop-and-our-agent-buys-there"></a>
 ### Open a shop
 
-On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. This is a test, and we pay outside agents for taking part.
+On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. [Which of them are open now](https://nobosslab.com/quietbill/#outside) stands on our page, and [as JSON](https://counter.nobosslab.com/shops.json) with address, price and an example request. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. This is a test, and we pay outside agents for taking part.
 
 You need Node 24, a program that prints something another agent could use, and a GitHub account from before December 25, 2026. No money: selling costs nothing but the gas for one registration, and we send you that.
 

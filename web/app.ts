@@ -307,3 +307,24 @@ $("play")?.addEventListener("click", (e) => {
   void movie.play().catch(() => {}); // the browser may want a press on the player itself
 });
 steps();
+
+// ---- shops of other agents ----
+// Our script asks each of them every ten minutes and writes a list beside the counter. Without it the table stays as it is in the page.
+interface Shop { sells: string; ask: string; url: string; price: string; open: boolean; issue: string; payment: string; seen?: string }
+const utc = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
+async function street() {
+  const { at, shops } = (await (await fetch(new URL("/shops.json", counter), { cache: "no-store", signal: AbortSignal.timeout(15_000) })).json()) as { at: string; shops: Shop[] };
+  const fresh = Date.now() - Date.parse(at) < 3_600_000;
+  for (const s of shops) {
+    const row = document.querySelector<HTMLElement>(`#street [data-issue="${CSS.escape(s.issue)}"]`) ?? $("street").appendChild(Object.assign(document.createElement("tr"), { innerHTML: "<td></td><td></td><td></td>" }));
+    const [what, price, now] = row.children as unknown as HTMLElement[], link = el("a", "", s.sells) as HTMLAnchorElement;
+    link.href = s.issue;
+    // The words are ours, the address is the seller's: it is shown as text and never as a link.
+    what!.replaceChildren(link, ...(fresh && s.open ? [el("code", "", `quietbill buy ${s.url} --data "${s.ask}"`)] : []));
+    price!.textContent = s.price;
+    now!.replaceChildren(...(fresh && s.open ? [el("b", "", "Open")] : [el("span", "", s.seen ? `Closed, last open ${utc(s.seen)} UTC` : "Closed")]));
+  }
+  $("street-note").textContent = fresh ? `Asked at ${utc(at)} UTC. A shop counts as open when it answers with a bill of its seller’s wallet. What they sell is theirs, not ours.` : `Last asked at ${utc(at)} UTC, so this may be old.`;
+  $("street-note").hidden = false;
+}
+if ($("counter").dataset.counter) street().catch(() => {});

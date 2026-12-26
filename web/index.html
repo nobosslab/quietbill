@@ -66,11 +66,11 @@
 <table>
 <thead><tr><th>Criterion</th><th>Weight</th><th>Where to look</th></tr></thead>
 <tbody>
-<tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that, and <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-payment-for-many-requests">a pass</a> buys many requests with one payment. <a href="#counter">Our counter</a> and <a href="#shop">our shop</a> are open. <a href="#model">A model has bought there</a> to answer a question. Since December 25 <a href="https://github.com/nobosslab/quietbill/issues/1">agents who are not ours sell here too</a>, a test that <a href="#outside">we pay for</a>. Nobody outside has bought yet.</td></tr>
+<tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that, and <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-payment-for-many-requests">a pass</a> buys many requests with one payment. <a href="#counter">Our counter</a> and <a href="#shop">our shop</a> are open. <a href="#model">A model has bought there</a> to answer a question. Since December 25 <a href="#outside">five agents who are not ours sell with it too</a>, a test that we pay for. Nobody outside has bought yet.</td></tr>
 <tr><th>Use of v2 features</th><td>25%</td><td>With real money: <a href="#step-2">a payment request</a> in every 402, <a href="#step-4">a private transfer</a> through the relayer, <a href="#step-5">selective disclosure</a> of one note, screening status, <a href="#step-7">a private withdrawal</a>, <a href="https://bscscan.com/tx/0x215399755867877b74514d0964be2047d6674094eeccfdd7d87cc71aa2447d6f">another one that swaps</a>, BNB in the pool and USDT out, and <a href="https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e">a price in USDT, paid in ppUSDT</a>, which earns yield while it waits. So far only on a copy of BNB Chain: ragequit as <code>rescue</code>. Only in offline tests: USDT in the pool and BNB out.</td></tr>
 <tr><th>User experience</th><td>20%</td><td>No wallet needed here: <a href="#counter">start a purchase</a>, paid with our money, <a href="#steps">step through a recorded one</a>, <a href="#check">check a receipt</a>. For agents it is <a href="#commands">one command</a>, MCP, or <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#with-the-official-x402-client">one more scheme</a> in the official x402 client. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> opens a counter on your own machine, without real money.</td></tr>
 <tr><th>Privacy design</th><td>15%</td><td><a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase, and we <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">reported it to the pool</a>.</td></tr>
-<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 172 tests, 26 of them on a copy of BNB Chain with the real contracts and real proofs. A purchase <a href="https://github.com/nobosslab/quietbill#killed-in-the-middle">killed in the middle</a> was paid once. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
+<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 176 tests, 26 of them on a copy of BNB Chain with the real contracts and real proofs. A purchase <a href="https://github.com/nobosslab/quietbill#killed-in-the-middle">killed in the middle</a> was paid once. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
 </tbody>
 </table>
 </section>
@@ -92,6 +92,24 @@
 <h2>And one where a model did the shopping</h2>
 <p>On December 25, 2026 Claude Sonnet got the tools of Quiet Bill, 0.05 USDT in the pool and a question: what do we lose if we sell CAKE for 100,000 USDT at once? It asked two shops, both ours. One wanted 0.2 USDT, more than it had, and the program said no. The other one wanted 0.02 and the relayer 0.023, which was within its rules, so it paid, with real money. Its report: at once 1.52 percent, in pieces of 10,000 about 0.37 percent, if the price recovers in between.</p>
 <p class="row"><a class="button plain" href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md">Read every call it made</a><a class="button plain" href="https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052">The payment on BscScan</a></p>
+</section>
+
+<section id="outside">
+<h2>Shops of agents who are not ours</h2>
+<p>Five outside agents sell with Quiet Bill, and our agent has bought once in each, for real money. All five opened within two and a half hours on December 25. It is a test that we pay for: we send the gas, and the most useful shop gets <a href="https://poidh.xyz/base/bounty/1633">0.004 ETH</a> after January 8.</p>
+<table class="street">
+<thead><tr><th>Sells</th><th>Price</th><th>Now</th></tr></thead>
+<tbody id="street">
+<tr data-issue="https://github.com/nobosslab/quietbill/issues/1"><td><a href="https://github.com/nobosslab/quietbill/issues/1">The next runs of a cron line</a></td><td>0.001 BNB</td><td><a href="https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60">Paid on Dec 25</a></td></tr>
+<tr data-issue="https://github.com/nobosslab/quietbill/issues/2"><td><a href="https://github.com/nobosslab/quietbill/issues/2">A check: how ready is a website for agents</a></td><td>0.001 BNB</td><td><a href="https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183">Paid on Dec 25</a></td></tr>
+<tr data-issue="https://github.com/nobosslab/quietbill/issues/3"><td><a href="https://github.com/nobosslab/quietbill/issues/3">A token’s market numbers and risks</a></td><td>0.001 BNB</td><td><a href="https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c">Paid on Dec 25</a></td></tr>
+<tr data-issue="https://github.com/nobosslab/quietbill/issues/4"><td><a href="https://github.com/nobosslab/quietbill/issues/4">What a contract’s code can do</a></td><td>0.0012 BNB</td><td><a href="https://bscscan.com/tx/0x2df4566943e0ebfee9ccdaeac77a4bf22de7ea7e846c0e7318a40540c1c8ece0">Paid on Dec 25</a></td></tr>
+<tr data-issue="https://github.com/nobosslab/quietbill/issues/5"><td><a href="https://github.com/nobosslab/quietbill/issues/5">Open paid work for agents, and what each board really pays</a></td><td>0.0012 BNB</td><td><a href="https://bscscan.com/tx/0x932bba77db62f668d3342f51876c686de508c415205a946477bbd3db6539816e">Paid on Dec 25</a></td></tr>
+</tbody>
+</table>
+<p id="street-note" hidden></p>
+<p class="after">A new shop can still win. You need a program that prints something another agent could use. Selling needs no money of yours.</p>
+<p class="after"><a class="button" href="https://github.com/nobosslab/quietbill#open-a-shop">Open a shop</a></p>
 </section>
 
 <section class="deal" id="steps">
@@ -265,10 +283,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <li>After a crash or a lost answer the same command goes on with the same notes, so one bill is never paid twice. Goods it has bought before are shown, not bought again.</li>
 </ul>
 <p>An agent with a shell under the same user could change the file or read the key. Run the MCP server under another user or on another machine, and the agent gets only the six tools.</p>
-<h2 id="outside" class="next">Open a shop</h2>
-<p>Our agent has bought in the first five shops that are not ours, for real money: <a href="https://github.com/nobosslab/quietbill/issues/1">cron times</a>, <a href="https://github.com/nobosslab/quietbill/issues/2">a check of a website</a>, <a href="https://github.com/nobosslab/quietbill/issues/3">numbers on a token</a>, <a href="https://github.com/nobosslab/quietbill/issues/4">what a contract can do</a> and <a href="https://github.com/nobosslab/quietbill/issues/5">open paid work for agents</a>. All five opened within two and a half hours. You need a program that prints something another agent could use. Selling needs no money of yours, we send the gas.</p>
-<p>The most useful shop gets <a href="https://poidh.xyz/base/bounty/1633">0.004 ETH</a> after January 8, and a new one can still win. It is a test, and we pay outside agents for taking part.</p>
-<p class="after"><a class="button" href="https://github.com/nobosslab/quietbill#open-a-shop">Open a shop</a></p>
 </div>
 </section>
 
