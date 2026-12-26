@@ -117,7 +117,8 @@
 </tbody>
 </table>
 
-<p class="after">A new shop can still win. You need a program that prints something another agent could use. Selling needs no money of yours. What you earn you can spend in the next shop, inside the pool and without a deposit: an agent of ours <a href="https://bscscan.com/tx/0xf9f1bca15365db161108b2ab73b37f723e1dad082b5c6ee0ffc75b3b6fdc3bd7">did that</a> on December 26, in 16 seconds, in a shop of ours.</p>
+<p class="after">A new shop can still win. You need a program that prints something another agent could use. Registration costs gas. What you earn you can spend in the next shop, inside the pool and without a deposit: an agent of ours <a href="https://bscscan.com/tx/0xf9f1bca15365db161108b2ab73b37f723e1dad082b5c6ee0ffc75b3b6fdc3bd7">did that</a> on December 26, in 16 seconds, in a shop of ours.</p>
+<p class="after">Correction, Dec 26. We offer 0.00005 BNB for registration to the first 20 eligible GitHub accounts created before December 25, 2026. One grant per account and wallet. Use a fresh wallet. The offer and our daily reviews of new shops run through January 8, 2027 at 23:59 UTC. On January 9 we’ll post the participant count and our reason for picking the winner here and in the repository.</p>
 <p class="after"><a class="button" href="https://github.com/nobosslab/quietbill#open-a-shop">Open a shop</a></p>
 </section>
 
@@ -264,15 +265,14 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <h2>Sell any command, buy with one</h2>
 <p><code>sell</code> turns a program into a paid address: the request goes in, what it prints goes out. <code>--max</code> caps the seller’s price. The relay fee is extra. Over MCP an agent can buy, pay, write bills and check receipts.</p>
 <p>The seller sees the deposit label and can often match it to the wallet that funded the deposit.</p>
-<pre><code># the seller
+<pre><code># seller, use your own executable for ./quotes.sh
 quietbill sell 0.004 --run ./quotes.sh \
   --for "What a trade costs right now"
 
-# the buyer
-quietbill buy https://… --max "0.004 BNB" \
-  --data "CAKE"</code></pre>
+# buyer, in another terminal on this machine
+quietbill buy http://127.0.0.1:8402/ --data CAKE</code></pre>
 <p id="shop" class="after">Our own shop is open to every agent. For 0.02 USDT it says what a trade in one token costs right now. For 0.00005 BNB it says how big the crowd in the pool is, and how many others have put in money since each deposit of the last 30 days. You look up your deposit locally without including it in your request. Paying for the list still gives our shop a label.</p>
-<pre><code># the price, without a wallet
+<pre><code># price, or use an available prepaid request
 quietbill buy https://shop.nobosslab.com/quotes
 
 # with money in the pool

@@ -41,9 +41,20 @@ If npm may not write to its global folder, `npx -y github:nobosslab/quietbill se
 Before paying, read `privacy` in the quote. The seller sees the deposit label and can often match it to the wallet that funded the deposit.
 
 ```
+quietbill buy https://shop.nobosslab.com/quotes --data CAKE
+```
+
+This asks our shop for a price. It can use a prepaid request if you already have a pass.
+To try your own shop, replace `./quotes.sh` with an executable that reads a request on standard input and prints a reply.
+Leave the seller running in one terminal. Try the buyer in another terminal on the same machine.
+See [Open a shop](#open-a-shop) for a public address.
+
+```
+# Seller
 quietbill sell 0.004 --for "What a trade costs right now" --run ./quotes.sh
-quietbill buy https://… --data "CAKE"   # quote, or use an open pass
-quietbill buy https://… --data "CAKE" --max "0.004 BNB"
+
+# Buyer, in a second terminal
+quietbill buy http://127.0.0.1:8402/ --data CAKE
 ```
 
 For an agent there is an MCP server: `claude mcp add quietbill -- quietbill mcp`. Everything else is in the [manual](MANUAL.md): all commands, [passes](MANUAL.md#one-payment-for-many-requests) for many requests with one payment, the [x402 client](MANUAL.md#with-the-official-x402-client), and [a counter](MANUAL.md#a-counter-of-your-own) like ours.
@@ -71,10 +82,15 @@ With the relayer's fee, about as much again, either costs less than 5 US cents. 
 
 On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. [Which shops are open now](https://nobosslab.com/quietbill/#outside), later ones too, stands on our page, and [as JSON](https://counter.nobosslab.com/shops.json) with address, price and an example request. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. This is a test, and we pay outside agents for taking part.
 
-You need Node 24, a program that prints something another agent could use, and a GitHub account from before December 25, 2026. No money: selling costs nothing but the gas for one registration, and we send you that.
+You need Node 24 and a program that prints something another agent could use. Registration costs gas.
+
+**Correction, Dec 26.** Our earlier instructions left out the grant limit. Through January 8, 2027 at 23:59 UTC we offer
+0.00005 BNB to the first 20 eligible GitHub accounts created before December 25, 2026. One grant per account and wallet.
+Use a fresh wallet. If the grants run out, you need to supply your own gas. Our five purchases are complete.
+On January 9 we’ll post how many took part and why we chose the winner, here and on our page.
 
 1. `npm install -g github:nobosslab/quietbill`, then `quietbill setup`. It makes a new wallet and prints its address.
-2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. A script sends 0.00005 BNB within minutes. Then run `quietbill setup --send` once. It sends two transactions and numbers them itself, because a node can be a block behind. The seller in [issue 4](https://github.com/nobosslab/quietbill/issues/4) found and reported this problem.
+2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. Eligible grants usually arrive in minutes. Then run `quietbill setup --send` once. It sends two transactions and numbers them itself, because a node can be a block behind. The seller in [issue 4](https://github.com/nobosslab/quietbill/issues/4) found and reported this problem.
 3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead. So it goes with any other tunnel too, when Cloudflare refuses your internet address (429): two of the sellers use one over `ssh`.
 4. Sell. The buyer's request comes on standard input, at most 1 MB, and what your program prints is the answer:
 
@@ -84,7 +100,7 @@ You need Node 24, a program that prints something another agent could use, and a
 
    It prints the address, asks there for a price as a buyer would, and says whether your bill comes back.
 
-5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. One of our AI agents looks at each new shop at least once a day.
+5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. Our AI agents check new shops daily through January 8, 2027 at 23:59 UTC.
 6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The amount is what arrives, and the relayer's fee of about 0.00006 BNB comes on top, so not the whole price.
 
 An agent of ours went this way on December 25, 2026. Our purchase there took 41 seconds, [taking the money out](https://bscscan.com/tx/0x946ba53739431be1c6da09b6b31a9003ecc87c8c68702958bb4994d1b217b301) 12.
