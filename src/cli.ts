@@ -150,9 +150,10 @@ async function main(argv: string[]): Promise<number> {
       let url = v.url?.replace(/\/$/, "");
       const shop = await (await import("./sell.ts")).sell({ price: args[0]!, text: v.for, symbol: token, minutes: Number(v.minutes), ...(v.type === undefined ? {} : { type: v.type }), ...(v.tunnel ? { url: () => url } : url === undefined ? {} : { url }), ...pass }, v.run, Number(v.port), process.env.QUIETBILL_RPC);
       console.log(`Selling ${v.uses === undefined ? "" : `passes for ${v.uses} requests, `}"${v.for}" for ${args[0]} ${token} at ${shop.url}`);
+      console.log('Check "quietbill status" for wallet registration. You can receive a payment before registering, but you need registration to spend or withdraw it.');
       const look = async (at: string) => {
         const why = await (await import("./reach.ts")).reach((url = at), core.store.account().address, 8, 5_000, v.tunnel ? 12_000 : 0);
-        console.log(why ? `${at} does not seem to lead here yet: ${why}. The shop stays open. Look whether your web server or tunnel runs and sends requests to this port.` : `Open: ${at} leads here, buyers get your bill.`);
+        console.log(why ? `${at} does not seem to lead here yet: ${why}. The shop stays open. Look whether your web server or tunnel runs and sends requests to this port.` : `Buyers can get your bill at ${at}. This checks the address only.`);
       };
       if (v.tunnel) {
         // A supervisor stops us with SIGTERM, and the tunnel has to end with us.

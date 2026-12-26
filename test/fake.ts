@@ -86,7 +86,7 @@ const client = {
     : c.functionName === "previewRedeem" ? (c.args[0] * BigInt(Math.round(w.rate * 1e9))) / 10n ** 9n : 0n,
 };
 const session = {
-  discoverNotes: async (p: any) => { w.scans.push(p?.fromBlock); return w.onDiscover(); }, exportAccount: async () => ({ notes: w.notes }), isKeystoreRegistered: async () => true,
+  discoverNotes: async (p: any) => { w.scans.push(p?.fromBlock); return w.onDiscover(); }, exportAccount: async () => ({ notes: w.notes }), isKeystoreRegistered: async () => w.registered ?? true,
   relayTransfer: async (p: any) => w.relay(p), relayWithdraw: async (p: any) => w.relayWithdraw(p), prepareSwapQuote: async (p: any) => swapQuote(p), relayWithdrawAndSwap: async (p: any) => w.relaySwap(p),
 };
 const real = { ...(await import(P + "pool.ts")) }; // keys, sealed store and bill secrets are the real ones
@@ -115,4 +115,4 @@ export function outputsOf(p: any): bigint[] {
   return split(notes, BigInt(p.amount)).payments.map((x: any, i: number) => commitmentOf({ noteAddressHash: p.recipient.noteAddressHash[i], tokenId: p.tokenId, value: x.value.toString(), label: x.label }));
 }
 export const ledger = () => JSON.parse(readFileSync(join(home, "payments.json"), "utf8"));
-export const reset = () => { w.notes = []; w.noteEvents = []; w.commitments.clear(); w.txs.clear(); w.quotes = 0; w.scans = []; w.ahead = 0; w.fees = [50_000_000_000_000n]; w.onDiscover = () => {}; w.deposits = w.drops = undefined; w.ragequits = []; w.logs = []; w.behind = 0; w.swaps = []; w.lie = {}; w.price = 600n; w.rate = 1; writeFileSync(join(home, "payments.json"), "[]"); };
+export const reset = () => { w.registered = true; w.notes = []; w.noteEvents = []; w.commitments.clear(); w.txs.clear(); w.quotes = 0; w.scans = []; w.ahead = 0; w.fees = [50_000_000_000_000n]; w.onDiscover = () => {}; w.deposits = w.drops = undefined; w.ragequits = []; w.logs = []; w.behind = 0; w.swaps = []; w.lie = {}; w.price = 600n; w.rate = 1; writeFileSync(join(home, "payments.json"), "[]"); };

@@ -42,17 +42,17 @@ export declare const status: () => Promise<{
         for: string;
         used: string;
     }[] | undefined;
-    address: `0x${string}`;
-    registered: boolean;
     BNB: {
         privacy?: string | undefined;
-        canSpend: string;
         waiting: string;
+        needsRegistration?: string | undefined;
+        canSpend: string;
     };
     USDT: {
         privacy?: string | undefined;
-        canSpend: string;
         waiting: string;
+        needsRegistration?: string | undefined;
+        canSpend: string;
     };
     notes: {
         amount: string;
@@ -60,6 +60,9 @@ export declare const status: () => Promise<{
         since: string;
         privacy: string;
     }[];
+    next?: string | undefined;
+    address: `0x${string}`;
+    registered: boolean;
 }>;
 export interface BillOptions {
     symbol?: Symbol;
@@ -98,7 +101,6 @@ export declare const inbox: () => Promise<{
         received: string;
         billOf: string;
     }[] | undefined;
-    registered: boolean;
     bills: {
         validUntil: string;
         received?: string | undefined;
@@ -109,6 +111,8 @@ export declare const inbox: () => Promise<{
         price: string;
         state: string;
     }[];
+    next?: string | undefined;
+    registered: boolean;
 }>;
 export interface PayOptions {
     /** Where the receipt goes. */

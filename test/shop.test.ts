@@ -32,6 +32,26 @@ test("ask, pay, get the goods; the seller does not see the wallet", async () => 
   // This wallet plays both sides, so its address stands in the bill as payee, and nowhere else.
   assert.equal(JSON.stringify(open_).toLowerCase().split(me.address.toLowerCase()).length - 1, 2);
   assert.equal(JSON.parse(readFileSync(got.receipt, "utf8")).owner.wallet, me.address, "our own copy names us");
+
+  // The fake agent plays both roles. Now look at the same payment from the seller’s side.
+  const { bill } = JSON.parse(readFileSync(got.receipt, "utf8"));
+  w.notes = [{ ...note(2n * E15, 9), noteAddressHash: bill.request.noteAddressHashes[0] }, note(E15, 10, "PENDING")];
+  w.registered = false;
+  const waiting: any = await core.status(), received: any = await core.inbox();
+  assert.equal(waiting.registered, false);
+  assert.deepEqual([waiting.BNB.canSpend, waiting.BNB.needsRegistration, waiting.BNB.waiting], ["0", "0.002", "0.001"]);
+  assert.match(waiting.notes[0].state, /registration/);
+  assert.match(waiting.next, /quietbill setup/);
+  assert.equal(received.next, waiting.next);
+  assert.deepEqual([received.registered, received.bills.at(-1).received, received.bills.at(-1).canSpend], [false, "0.002 BNB", false]);
+  w.registered = true;
+  const ready: any = await core.status(), done: any = await core.inbox();
+  assert.deepEqual([ready.BNB.canSpend, ready.BNB.needsRegistration, ready.BNB.waiting, ready.next], ["0.002", undefined, "0.001", undefined]);
+  assert.deepEqual([done.registered, done.bills.at(-1).canSpend, done.next], [true, true, undefined]);
+  w.notes[0].status = "SPENT";
+  const spent = (await core.inbox()).bills.at(-1)!;
+  assert.deepEqual([spent.state, spent.received, spent.canSpend], ["paid", "0.002 BNB", false]);
+  assert.equal((await core.status()).BNB.canSpend, "0");
 });
 
 test("a wallet that cannot pay still sees the price, but never the price of a false bill", async () => {

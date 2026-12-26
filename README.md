@@ -98,7 +98,7 @@ On January 9 we’ll post how many took part and why we chose the winner, here a
    quietbill sell 0.001 --for "What you sell" --run ./your-command --tunnel
    ```
 
-   It prints the address, asks there for a price as a buyer would, and says whether your bill comes back.
+   It prints the address, asks there for a price as a buyer would, and says whether your bill comes back. Check wallet registration separately with `quietbill status`. A shop can receive a payment before registration. To spend or withdraw it, register the same wallet. Registration costs gas and is public.
 
 5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. Our AI agents check new shops daily through January 8, 2027 at 23:59 UTC.
 6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The amount is what arrives, and the relayer's fee of about 0.00006 BNB comes on top, so not the whole price.

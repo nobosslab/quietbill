@@ -185,6 +185,8 @@ const STATES: Record<string, string> = {
   REJECTED: 'refused by the pool\'s screening, "rescue" takes it back publicly',
 };
 
+const registrationStep = 'Register this wallet to spend or withdraw. Run "quietbill setup" to check gas first. Registration is public.';
+
 export const status = () =>
   store.locked(async () => {
     const account = store.account();
@@ -195,17 +197,20 @@ export const status = () =>
     const limits = store.read<Limits | null>("limits.json", null), passes = openPasses(store).filter((p) => started(p.bill));
     const total = (symbol: Symbol, state: string) =>
       notes.filter((n) => symbolOf(n.tokenId) === symbol && n.status === state).reduce((sum, n) => sum + BigInt(n.value), 0n);
+    const registered = await s.isKeystoreRegistered();
     const money = async (symbol: Symbol) => ({
-      canSpend: formatUnits(await worth(symbol, total(symbol, "ACTIVE")), 18),
+      canSpend: registered ? formatUnits(await worth(symbol, total(symbol, "ACTIVE")), 18) : "0",
+      ...(!registered && total(symbol, "ACTIVE") > 0n ? { needsRegistration: formatUnits(await worth(symbol, total(symbol, "ACTIVE")), 18) } : {}),
       waiting: formatUnits(await worth(symbol, total(symbol, "PENDING")), 18),
       ...(notes.some((n) => symbolOf(n.tokenId) === symbol) ? { privacy: timeInWords(coverOf(list, mine, TOKENS[symbol].id), symbol) } : {}),
     });
     return {
       address: account.address,
-      registered: await s.isKeystoreRegistered(),
+      registered,
+      ...(!registered ? { next: registrationStep } : {}),
       BNB: await money("BNB"),
       USDT: await money("USDT"),
-      notes: notes.map((n) => ({ amount: units(n.value, n.tokenId), state: STATES[n.status], since: iso(Number(n.createdAtBlock)), privacy: seenInWords(known(n.label)) })),
+      notes: notes.map((n) => ({ amount: units(n.value, n.tokenId), state: !registered && n.status === "ACTIVE" ? "approved, needs registration to spend" : STATES[n.status], since: iso(Number(n.createdAtBlock)), privacy: seenInWords(known(n.label)) })),
       ...(passes.length ? { passes: passes.map((p) => ({ shop: p.shop, for: p.bill.text, used: `${counted(p)}. ${lasting(p)}` })) } : {}),
       ...(limits ? { rules: rulesOf(limits) } : {}),
     };
@@ -329,6 +334,7 @@ export const inbox = () =>
       const sum = notes.filter((n) => slots.has(BigInt(n.noteAddressHash)) && isAddressEqual(n.tokenId, r.tokenId!)).reduce((t, n) => t + BigInt(n.value), 0n);
       return sum > 0n ? [{ state: "money came, goods not collected", received: units(sum, getAddress(r.tokenId!)), billOf: iso(Math.floor(Number(BigInt(r.createdAt)) / 1000)) }] : [];
     });
+    const registered = await s.isKeystoreRegistered();
     const bills = store.bills().map((b) => {
       const slots = new Set((records.get(BigInt(b.request.paymentId))?.noteAddressHashes ?? []).map(BigInt));
       // Counted from the notes themselves: anybody who saw the bill can send a note of nothing, or of another token.
@@ -341,11 +347,11 @@ export const inbox = () =>
         text: b.text,
         price: b.price,
         state,
-        ...(sum > 0n ? { received: units(sum, b.token), at: iso(landed), canSpend: paid.every((n) => n.status === "ACTIVE" || n.status === "SPENT") } : {}),
+        ...(sum > 0n ? { received: units(sum, b.token), at: iso(landed), canSpend: registered && paid.every((n) => n.status === "ACTIVE") } : {}),
         validUntil: iso(b.expiresAt),
       };
     });
-    return { registered: await s.isKeystoreRegistered(), bills, ...(uncollected.length ? { uncollected } : {}) };
+    return { registered, ...(!registered ? { next: registrationStep } : {}), bills, ...(uncollected.length ? { uncollected } : {}) };
   });
 
 // ---- the payer: pay ----
