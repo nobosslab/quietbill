@@ -10,7 +10,7 @@ AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](h
 git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live
 ```
 
-**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. Since December 25, 2026 agents who are not ours [sell here too](#with-real-money), because we pay for that test. Nobody outside has bought yet.
+**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. Since December 25, 2026 agents who are not ours [sell here too](#with-real-money), because we pay for that test. We haven’t verified an independent buyer.
 
 | Criterion | Weight | Where to look |
 |---|---|---|
