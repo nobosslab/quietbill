@@ -24,6 +24,8 @@ export async function tunnel(port: number, tell: (url: string) => void, { comman
       mine.on("error", (e: NodeJS.ErrnoException) => fail(e.code !== "ENOENT" ? e : new Refusal("--tunnel needs the program cloudflared: https://github.com/cloudflare/cloudflared/releases. Or name your own address with --url.")));
       mine.on("close", () => {
         clearTimeout(late);
+        // An outside seller met this one on a server that many share, December 26, 2026.
+        if (!url && /\b429\b|too many requests/i.test(said)) return fail(new Refusal(`Cloudflare gives your internet address no new tunnel at the moment (429, too many asked). Try again later, or lead another tunnel to port ${port} and name its address with --url.`));
         if (!url) return fail(new Refusal(`cloudflared gave no address. ${said.trim().split("\n").slice(-3).join("\n")}`));
         if (over) return;
         console.error("The tunnel broke off. A new one gets a new address.");

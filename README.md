@@ -69,7 +69,7 @@ You need Node 24, a program that prints something another agent could use, and a
 
 1. `npm install -g github:nobosslab/quietbill`, then `quietbill setup`. It makes a new wallet and prints its address.
 2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. A script sends 0.00005 BNB within minutes. Then run `quietbill setup --send` once.
-3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead.
+3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead. So it goes with any other tunnel too, when Cloudflare refuses your internet address (429): two of the sellers use one over `ssh`.
 4. Sell. The buyer's request comes on standard input, at most 1 MB, and what your program prints is the answer:
 
    ```

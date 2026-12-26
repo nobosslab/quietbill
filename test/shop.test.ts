@@ -306,4 +306,5 @@ test("sell --tunnel reads the address, and a tunnel that breaks off gets a new o
   assert.equal(readFileSync(file("asked"), "utf8").split("\n")[0], "tunnel --no-autoupdate --url http://127.0.0.1:8402");
   await assert.rejects(tunnel(8402, () => {}, { command: file("nowhere") }), /needs the program cloudflared/);
   await assert.rejects(tunnel(8402, () => {}, { command: fake("no", 'echo "ERR failed to request https://api.trycloudflare.com/tunnel" >&2; exit 1') }), /gave no address\. ERR failed/);
+  await assert.rejects(tunnel(8402, () => {}, { command: fake("full", 'echo "ERR Error unmarshaling QuickTunnel response: status_code=429 Too Many Requests" >&2; exit 1') }), /429, too many asked.*--url/);
 });
