@@ -2,6 +2,7 @@
 import { copyFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { Refusal } from "./bill.ts";
+import { LABEL_NOTICE } from "./cover.ts";
 import type { Symbol } from "./chain.ts";
 import type { Result } from "./check.ts";
 import { throughProxy } from "./proxy.ts";
@@ -39,10 +40,10 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         another what a trade in it costs; limits are in FILE, see live.json
   mcp                                   the same for an agent, as an MCP server over stdio
 
-T is BNB (default) or USDT. Without --send nothing is spent.
-All sellers paid from one deposit can tell together that they have the same customer. So each gets a deposit of its own while
-there are enough. When there are not, nothing is paid without --link. And a seller can often find in public lists which deposit
-paid, so use a wallet that says nothing about you.
+T is BNB (default) or USDT. A new payment needs --send with pay or --max with buy.
+${LABEL_NOTICE}
+Sellers who compare labels can link payments from the same deposit. So each gets a deposit of its own while
+there are enough. When there are not, nothing is paid without --link.
 Folder: QUIETBILL_HOME (~/.quietbill). Wallet: wallet.key in it, or QUIETBILL_KEY. Limits: limits.json in it.
 Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.
 QUIETBILL_PROXY=http://127.0.0.1:9080 hides your internet address from all of them and from sellers: a proxy that knows CONNECT.`;
@@ -123,6 +124,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case "pay":
+      if (v.send) console.error(LABEL_NOTICE);
       print(await core.pay(core.readJson(args[0]!), v.send, { link: v.link, ...(v.out ? { out: v.out } : {}) }));
       break;
     case "inbox":
@@ -164,7 +166,8 @@ async function main(argv: string[]): Promise<number> {
       return new Promise(() => {}); // until somebody stops it
     }
     case "buy": {
-      const got = await (await import("./buy.ts")).buy(args[0]!, { ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link });
+      const got = await (await import("./buy.ts")).buy(args[0]!, { ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link,
+        on: (s) => { if (s.step === "bill") console.error(s.privacy); } });
       if (v.out && "goods" in got) copyFileSync(got.goods, v.out);
       print(v.out && "goods" in got ? { ...got, text: undefined, goods: v.out } : got);
       return 0;

@@ -1,11 +1,13 @@
 // What others can guess about a payment. A third way is not here, because no choice of ours changes it: the label's hash first stands in the
 // pool's public list some minutes after its deposit, and old lists stay readable. So a seller can find the deposit, see README.md.
 // Both leaks start at the deposit, the only thing that everybody sees with an address on it.
-// Its label stands in every receipt that is paid from it: sellers who compare see one customer. Its time is public: when nobody else has put
+// Its label stands in every receipt that is paid from it: sellers who compare see one deposit. Its time is public: when nobody else has put
 // money in since, a payment is probably yours. Pure functions, core.ts brings the facts.
 import type { Address, Hex } from "viem";
 import type { Symbol } from "./chain.ts";
 import type { Entry, Seen, Spendable } from "./limits.ts";
+
+export const LABEL_NOTICE = "The seller sees the deposit label and can often match it to the wallet that funded the deposit.";
 
 /** A deposit in the pool's public list. */
 export interface Listed {
@@ -54,7 +56,7 @@ function namesOf(lines: Seller[]): (s: Seller) => Set<string> {
 export type Known = Seen & {
   /** Sellers who were paid from it, this one not counted. */
   sellers: number;
-  /** Somebody we have no line about knows it too. customer: the money came from somebody who paid us, and he knows his own deposit.
+  /** Somebody we have no line about knows it too. customer: the money came from somebody who paid us, and that customer knows the label too.
    *  gap: a part was spent, and payments.json does not say on what. */
   also?: "customer" | "gap";
   /** This web address has seen it, but it was another wallet that was paid. It may be one seller or two on one platform, nobody can tell. */
@@ -92,17 +94,17 @@ export function seenInWords({ sellers, also }: Known): string {
 }
 /** For a payment: who knows the deposit it would come from. */
 function labelInWords(k: Known): string {
-  if (k.also === "customer") return `The money came from somebody who paid you${k.sellers ? `, and ${many(k.sellers, "other seller has", "other sellers have")} seen it` : ""}: whoever knows it can recognise you when this seller shows the receipt.`;
-  if (k.sellers) return `${many(k.sellers, "other seller has", "other sellers have")} seen the deposit it comes from. Together with this one they can tell that the purchases belong to one customer.`;
+  if (k.also === "customer") return `The money came from somebody who paid you${k.sellers ? `, and ${many(k.sellers, "other seller has", "other sellers have")} seen it` : ""}: they may recognise the label if this seller shows the receipt.`;
+  if (k.sellers) return `${many(k.sellers, "other seller has", "other sellers have")} seen the deposit it comes from. Sellers who compare labels can link payments from the same deposit.`;
   if (k.also === "gap") return "A part of the deposit it comes from was spent without a line in payments.json, so somebody else may know it.";
-  if (k.moved) return "Only this web address has seen the deposit it comes from, but then with another wallet. If that was another seller, the two can tell that they have the same customer.";
+  if (k.moved) return "Only this web address has seen the deposit it comes from, but then with another wallet. If that was another seller, the two can link payments from this deposit.";
   return k.here ? "Only this seller has seen the deposit it comes from." : "No seller has seen the deposit it comes from.";
 }
 /** What a payment with these notes tells, and in `ask` what of it is new to this seller. That needs a yes. */
 export function told(notes: Spendable[], known: (label: Hex) => Known, cover: Cover, symbol: Symbol): { privacy: string; ask?: string } {
   const labels = [...new Map(notes.map((n) => [BigInt(n.label), n.label])).values()].map(known);
   const fresh = labels.filter((k) => !k.here && k.others > 0);
-  const joined = labels.length > 1 ? `Not enough approved money in one deposit: this payment joins ${labels.length} of them, and the seller sees that they belong to one customer.` : "";
+  const joined = labels.length > 1 ? `Not enough approved money in one deposit: this payment joins ${labels.length} of them, and the seller sees both the payment and the link between deposits.` : "";
   const words = labels.length === 1 ? labelInWords(labels[0]!) : [joined, ...fresh.map(labelInWords)].join(" ");
-  return { privacy: `${timeInWords(cover, symbol)} ${words}`, ...(joined || fresh.length ? { ask: words } : {}) };
+  return { privacy: `${LABEL_NOTICE} ${timeInWords(cover, symbol)} ${words}`, ...(joined || fresh.length ? { ask: words } : {}) };
 }

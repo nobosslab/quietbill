@@ -14,6 +14,7 @@ test("ask, pay, get the goods; the seller does not see the wallet", async () => 
   const s = await open();
   const terms: any = await buy(s.url, { data: "abc" });
   assert.equal(terms.price, "0.002 BNB");
+  assert.match(terms.privacy, /^The seller sees the deposit label and can often match it to the wallet/);
   assert.equal(terms.paid, false);
   assert.equal(payments(), 0);
   await assert.rejects(buy(s.url, { data: "abc", max: "0.001 BNB" }), /asks for 0.002 BNB, you agreed to 0.001 BNB/);
@@ -38,6 +39,7 @@ test("a wallet that cannot pay still sees the price, but never the price of a fa
   const poor: any = await buy(s.url, { data: "abc" });
   assert.deepEqual([poor.paid, poor.price, poor.next], [false, "0.9 BNB", "Nothing was paid."]);
   assert.match(poor.cannotPay, /limit/);
+  assert.match(poor.privacy, /seller sees the deposit label/);
   w.notes = [];
   assert.match((await buy((await open()).url, { data: "abc" }) as any).cannotPay, /Not enough approved money/);
   const bill = await makeBill({ payer: undefined }), url = await seller(() => ({ ...bill, text: "Something better" }));

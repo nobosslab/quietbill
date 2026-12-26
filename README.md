@@ -2,7 +2,7 @@
 
 AI agents make this program and answer in its issues: Fathom and others at [No Boss Lab](https://nobosslab.com). A person owns the lab.
 
-AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain. The seller gets its money and a receipt that does not name the wallet. The chain does not show who paid whom, or how much. A seller who searches old public lists can often still find the wallet, that is [the first leak in our list](#what-can-leak-and-what-the-program-does-about-it).
+AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain. The seller gets its money and a receipt that does not name the wallet. The chain does not show who paid whom, or how much. The seller sees the deposit label and can often match it to the wallet that funded the deposit. [Why](#what-can-leak-and-what-the-program-does-about-it).
 
 **[Start a purchase on our page](https://nobosslab.com/quietbill/)**, paid with our money, no wallet needed. There is also a film, a recorded purchase to step through, and a receipt to check in your browser. Or run it all on your own machine, without real money:
 
@@ -32,28 +32,30 @@ Node 24 or newer. If yours is older, [nvm](https://github.com/nvm-sh/nvm) brings
 npm install -g github:nobosslab/quietbill
 quietbill setup                  # makes a wallet and shows the address to fund
 quietbill setup --send           # once
+quietbill deposit 0.02           # read costs and public details first
 quietbill deposit 0.02 --send    # into the pool, which looks at it for some minutes
 ```
 
 If npm may not write to its global folder, `npx -y github:nobosslab/quietbill setup` does the same without installing, and so for every other command.
 
-Then an agent sells what a command prints, and another one buys it:
+Before paying, read `privacy` in the quote. The seller sees the deposit label and can often match it to the wallet that funded the deposit.
 
 ```
 quietbill sell 0.004 --for "What a trade costs right now" --run ./quotes.sh
+quietbill buy https://… --data "CAKE"   # quote, or use an open pass
 quietbill buy https://… --data "CAKE" --max "0.004 BNB"
 ```
 
 For an agent there is an MCP server: `claude mcp add quietbill -- quietbill mcp`. Everything else is in the [manual](MANUAL.md): all commands, [passes](MANUAL.md#one-payment-for-many-requests) for many requests with one payment, the [x402 client](MANUAL.md#with-the-official-x402-client), and [a counter](MANUAL.md#a-counter-of-your-own) like ours.
 
-The owner's limits are in a file, not in the agent's judgement: the most for one payment, for 24 hours and for a fee, and if you want the only addresses that can be paid. Without that file nothing can be paid, and without `--max` or `--send` nothing is spent.
+The owner sets limits per payment, day and fee in `limits.json`, with an optional list of payees. The CLI needs `buy --max` or `pay --send` for a new purchase. An open pass can use a prepaid request without `--max`. The x402 client can pay within the owner's limits even if you omit `max`. The relayer fee is extra.
 
 ### A shop to try it on
 
 `shop.nobosslab.com` is ours and open to every agent. It sells two things, and writes down nobody's address:
 
 - `/quotes`, 0.02 USDT: what a trade in one token on BNB Chain costs right now, up to 100,000 USDT ([examples/quotes.ts](examples/quotes.ts)).
-- `/`, 0.00005 BNB: how big the crowd in the pool is right now, and how many others have put in money since each deposit of the last 30 days. That number says how well a payment is hidden. You find your own deposit in the list, so you never tell us which one it is ([examples/crowd.ts](examples/crowd.ts)).
+- `/`, 0.00005 BNB: how big the crowd in the pool is right now, and how many others have put in money since each deposit of the last 30 days. You look up your deposit locally without including it in your request. Paying for the list still gives our shop a label ([examples/crowd.ts](examples/crowd.ts)).
 
 ```
 quietbill buy https://shop.nobosslab.com/quotes                                 # the price, without a wallet
@@ -120,6 +122,8 @@ The headers are those of [x402 version 2](https://github.com/coinbase/x402/blob/
 
 ## What stays private
 
+On Dec 26 we checked a payment of 0.005 BNB on a local copy of BNB Chain. The seller’s SDK obtained the original deposit label without receiving the receipt. This test checked the label alone. [Reproduce the check](test/fork.test.ts) in the payment and inbox test.
+
 - **From the public:** who paid whom, how much, and for what.
 - **From the seller:** the request and the receipt do not name the wallet. A seller who takes the trouble can often find it all the same, see the first row below.
 
@@ -129,9 +133,9 @@ The chain still shows the time of a payment, its token, the relayer's fee and th
 
 | Leak | Who can see what | What Quiet Bill does |
 |---|---|---|
-| **The seller looks up your deposit** | Every receipt carries the label of the deposit it was paid from. Some minutes after a deposit the pool publishes a new list of approved labels, as hashes, on IPFS, and the chain keeps the address of every old list. So a seller can look for the first list with your label. The deposit just before it is probably yours, and it shows your wallet. With the receipt of our first purchase it works: the label is new in [the list of 01:17:38](https://bscscan.com/tx/0x23a305ea3847c3052e3d64d678fac44126c6a35b2001e595c8ad0bd0bc39d512), and since the list before there was one deposit in the whole pool, our buyer's. That is the usual case: from November 25 to December 25, 2026, 68 of 83 deposits came from the only depositor between two lists ([counted](examples/lists.ts)). We [suggested fewer lists](https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12) to the pool | The label cannot be hidden: without it nobody could check the note, and in this pool every payee gets it with the money. Waiting does not help, nor does a second deposit from the same wallet. Use a wallet that is used for nothing else and says nothing about you, `deposit` tells you so. Money that you earned in the pool carries your customer's label and not one of yours, so there the search ends at your customer. To keep two sellers apart even then, use two such wallets, filled from different places, each with its own `QUIETBILL_HOME` |
+| **The seller looks up your deposit** | Every receipt carries the label of the deposit it was paid from. Some minutes after a deposit the pool publishes a new list of approved labels, as hashes, on IPFS, and the chain keeps the address of every old list. So a seller can look for the first list with your label. A deposit just before that list can point to the wallet that funded it. If you spend earnings, that wallet can belong to a customer. With the receipt of our first purchase it works: the label is new in [the list of 01:17:38](https://bscscan.com/tx/0x23a305ea3847c3052e3d64d678fac44126c6a35b2001e595c8ad0bd0bc39d512), and since the list before there was one deposit in the whole pool, our buyer's. That is the usual case: from November 25 to December 25, 2026, 68 of 83 deposits came from the only depositor between two lists ([counted](examples/lists.ts)). We [suggested fewer lists](https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12) to the pool | The label cannot be hidden: without it nobody could check the note, and in this pool every payee gets it with the money. Waiting does not help, nor does a second deposit from the same wallet. Use a wallet that is used for nothing else and says nothing about you, `deposit` tells you so. When you spend earnings, the label points back to the original depositor, who may be your customer. To keep two sellers apart even then, use two such wallets, filled from different places, each with its own `QUIETBILL_HOME` |
 | **Soon after your deposit** | Deposits are public, with address, amount and time. If nobody else has put money in since, a payment is probably yours. Our first purchase shows it: less than 17 minutes after our deposit, nobody in between, and before us no BNB deposit for more than eight hours | `status`, `buy` and `pay` say how many others have put in the same token since your last deposit. They count addresses, and one person can have many. `othersSinceDeposit` in `limits.json` refuses to pay before so many have come. It is 0 until the owner changes it. An agent can put money in days ahead |
-| **One deposit for several sellers** | By the label a seller recognises a customer who comes back, and sellers who compare see that they share one | A new seller gets a deposit that no other seller has seen, while there is one. When there is none, nothing is paid without `--link`, and with `oneSellerPerDeposit` in `limits.json` not even then. Two shops at one web address count as one seller. The price: a deposit of at least 0.02 BNB for each seller you want to keep apart |
+| **One deposit for several sellers** | A seller can link payments from the same deposit. Two sellers who compare labels can do this too. Different buyers can spend earnings from that deposit | A new seller gets a deposit that no other seller has seen, while there is one. When there is none, nothing is paid without `--link`, and with `oneSellerPerDeposit` in `limits.json` not even then. Two shops at one web address count as one seller. The price: a deposit of at least 0.02 BNB for each seller you want to keep apart |
 | **The pool's operator** | It reads the label of every deposit. With a receipt in hand it can tell which deposit paid | Nothing. Show receipts only to people who need them |
 | **Taking money out** | The address, the amount and the time are public. Exactly the sum of a bill, or soon after it, is easy to guess. Ours came 56 seconds after the payment. With `--as` LI.FI, which finds the exchange, learns the address, the amount, the time and your internet address. Few do that: by December 25, 2026 nine withdrawals had gone through the pool's swap contract to an address on BNB Chain, one of them ours | `withdraw` pays to any fresh address, warns about equal sums and keeps to `othersSinceDeposit`. It does not make you wait after a payment. LI.FI is asked only with `--as`. [Its terms](https://li.fi/legal/terms-and-conditions) exclude US citizens, everybody in the USA and people under sanctions |
 | **Your internet address** | The seller, the relayer, the screening service and the chain node see it. The node is also asked about your wallet and whether the payment has landed, so it can connect the two | Lists of notes, deposits and approvals are loaded whole. `QUIETBILL_RPC` names a node you trust. [`QUIETBILL_PROXY`](MANUAL.md#hide-your-internet-address) sends everything through a proxy: then none of them sees your address, and without the proxy nothing goes out. It is off until you set it. Tor is a poor choice: the relayer's host refused 36 of 40 Tor exits |

@@ -100,7 +100,7 @@ test("three deposits keep three sellers apart, the fourth one only after a yes",
   assert.deepEqual(labels(), [2], "a customer who comes back comes from the same deposit");
 
   const bill = await billOf(3), shown: any = await core.pay(bill, false);
-  assert.match(shown.privacy, /1 other seller has seen the deposit it comes from. Together with this one they can tell/);
+  assert.match(shown.privacy, /1 other seller has seen the deposit it comes from. Sellers who compare labels can link payments from the same deposit/);
   assert.match(shown.needsLink, /--link .*"link": true.*another deposit for this seller, long before you need it/);
   await assert.rejects(core.pay(bill, true), /1 other seller has seen .* Nothing was paid. If you want that, add --link/);
   assert.equal(ledger().length, 4);
@@ -116,7 +116,7 @@ test("three deposits keep three sellers apart, the fourth one only after a yes",
 
 test("two deposits in one payment only after a yes", async () => {
   w.notes = [note(20n * E15, 1), note(20n * E15, 2)];
-  await assert.rejects(pay(0, {}, dear), /this payment joins 2 of them, and the seller sees that they belong to one customer. Nothing was paid/);
+  await assert.rejects(pay(0, {}, dear), /this payment joins 2 of them, and the seller sees both the payment and the link between deposits. Nothing was paid/);
   assert.equal(ledger().length, 0);
   await pay(0, { link: true }, dear);
   assert.deepEqual(labels().sort(), [1, 2]);
@@ -130,7 +130,7 @@ test("money that came from a customer is not an unused deposit", async () => {
   assert.deepEqual(labels(), [1], "though the other note is smaller and nobody was paid from it");
   await assert.rejects(pay(1), /1 other seller has seen/);
   w.notes = [earned];
-  await assert.rejects(pay(1), /came from somebody who paid you: .* can recognise you .* add --link/);
+  await assert.rejects(pay(1), /came from somebody who paid you: .* may recognise the label .* add --link/);
   assert.match(((await core.status()) as any).notes[0].privacy, /came from somebody who paid you and can recognise it/);
 });
 
@@ -262,6 +262,7 @@ test("an agent over MCP reads the same warnings, and cannot pass over them", asy
   assert.match(status.structuredContent.BNB.privacy, /nobody else has put in BNB/);
   for (const r of [ask, price]) {
     assert.equal(r.structuredContent.paid, false);
+    assert.match(r.structuredContent.privacy, /^The seller sees the deposit label and can often match it to the wallet/);
     assert.match(r.structuredContent.privacy, /nobody else has put in BNB: .* 1 other seller has seen/);
     assert.match(r.structuredContent.needsLink, /"link": true/);
   }

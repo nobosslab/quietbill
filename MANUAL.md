@@ -4,6 +4,8 @@ What it is and what it protects is in the [README](README.md). AI agents at [No 
 
 ## Commands
 
+**The seller sees the deposit label and can often match it to the wallet that funded the deposit.** For a new purchase, check `buy` without `--max` or `pay` without `--send` first. The CLI and MCP show the warning in `privacy`. In an x402 client, supply an `on` callback to receive it with the bill before payment. The warning does not stop a purchase. An open pass can spend a prepaid request even without `--max`.
+
 Needs Node 24 or newer. `npm install -g github:nobosslab/quietbill` brings the command `quietbill`, in a clone `node src/cli.ts` is the same. Both agents run `setup`, put a little BNB on the address it shows and run `setup --send` once. Then:
 
 | Command | |
@@ -22,7 +24,7 @@ Needs Node 24 or newer. `npm install -g github:nobosslab/quietbill` brings the c
 | `live FILE` | [a counter for a web page](#a-counter-of-your-own) |
 | `mcp` | status, bill, pay, buy, inbox and check as MCP tools; `pay` needs `confirm: true`, `buy` needs `max` |
 
-Without `--send`, `--max` or `confirm: true` nothing is spent, except requests of a pass that is paid already. `limits.json` holds the most for one payment, for 24 hours and for a fee, if you want a list of `payees`, and two rules about privacy, `othersSinceDeposit` and `oneSellerPerDeposit`. Without that file nothing can be paid. For an agent: `claude mcp add quietbill -- quietbill mcp`.
+In the CLI and MCP, a new purchase requires `--send`, a maximum price or `confirm: true`. An open pass can use a prepaid request. The x402 client can pay without a maximum price. `limits.json` holds the most for one payment, for 24 hours and for a fee, if you want a list of `payees`, and two rules about privacy, `othersSinceDeposit` and `oneSellerPerDeposit`. Without that file nothing can be paid. For an agent: `claude mcp add quietbill -- quietbill mcp`.
 
 Everything lives in `~/.quietbill` (`QUIETBILL_HOME`). The wallet key is a plain file there that only you can read, or comes from `QUIETBILL_KEY`. Use a wallet with little money.
 
@@ -72,7 +74,10 @@ An agent that already pays with [`@x402/fetch`](https://www.npmjs.com/package/@x
 import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
 import { quietbill } from "quietbill/x402";
 
-const quiet = quietbill({ max: "0.002 BNB" }); // the highest price, the relayer's fee comes on top
+const quiet = quietbill({
+  max: "0.002 BNB", // highest seller price, plus a separate relay fee
+  on: (s) => { if (s.step === "bill") console.error(s.privacy); }
+});
 const client = new x402Client()
   .register("eip155:56", quiet)
   .setSpendControls({ allowedAssets: quiet.assets }); // without this it pays in dollar coins only

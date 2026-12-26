@@ -25,7 +25,10 @@ test("inside node_modules the command runs and the x402 scheme can be imported",
     for (const f of ["lib", "package.json"]) cpSync(join(here, f), join(mine, f), { recursive: true });
     for (const f of ["viem", "poseidon-lite", "@0xbow"]) symlinkSync(join(here, "node_modules", f), join(at, f));
     const { bin } = JSON.parse(readFileSync(join(mine, "package.json"), "utf8")), env = { PATH: process.env.PATH, QUIETBILL_HOME: join(project, "home") };
-    assert.match(execFileSync(process.execPath, [join(mine, bin.quietbill), "--help"], { env, encoding: "utf8" }), /^Quiet Bill: agents buy/);
+    const help = execFileSync(process.execPath, [join(mine, bin.quietbill), "--help"], { env, encoding: "utf8" });
+    assert.match(help, /^Quiet Bill: agents buy/);
+    assert.match(help, /seller sees the deposit label and can often match it to the wallet/);
+    assert.match(help, /--send with pay or --max with buy/);
     writeFileSync(join(project, "a.mjs"), 'import { quietbill } from "quietbill/x402"; console.log(quietbill({ max: "0.002 BNB" }).scheme); process.exit();');
     assert.equal(execFileSync(process.execPath, [join(project, "a.mjs")], { env, encoding: "utf8" }).trim(), "quietbill");
   } finally {

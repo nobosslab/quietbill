@@ -1,6 +1,7 @@
 import type { Address, Hex } from "viem";
 import type { Symbol } from "./chain.ts";
 import type { Entry, Seen, Spendable } from "./limits.ts";
+export declare const LABEL_NOTICE = "The seller sees the deposit label and can often match it to the wallet that funded the deposit.";
 /** A deposit in the pool's public list. */
 export interface Listed {
     commitment: bigint;
@@ -37,7 +38,7 @@ export interface Seller {
 export type Known = Seen & {
     /** Sellers who were paid from it, this one not counted. */
     sellers: number;
-    /** Somebody we have no line about knows it too. customer: the money came from somebody who paid us, and he knows his own deposit.
+    /** Somebody we have no line about knows it too. customer: the money came from somebody who paid us, and that customer knows the label too.
      *  gap: a part was spent, and payments.json does not say on what. */
     also?: "customer" | "gap";
     /** This web address has seen it, but it was another wallet that was paid. It may be one seller or two on one platform, nobody can tell. */

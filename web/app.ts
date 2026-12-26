@@ -201,7 +201,7 @@ async function look({ first = false, mine = false } = {}) {
   $("start").hidden = !state.open;
   $("play")?.classList.toggle("plain", state.open);
   const mind = state.network === "copy" ? " This counter runs on a private copy of BNB Chain, without real money." : "";
-  buy.textContent = state.pays || !pass ? "Buy it" : "Use the pass";
+  buy.textContent = state.pays || !pass ? "Get a quote" : "Use the pass";
   $("terms").textContent = !state.pays && pass ? `Both agents are ours, you pay nothing and need no wallet. The last payment bought a pass for ${pass.of} requests, and ${pass.left === 1 ? "one is" : `${pass.left} are`} left. Yours is one of them: our buyer signs it, nothing new is paid, and it takes two or three seconds.${state.next ? ` The next payment can start at ${clock(new Date(state.next))}.` : ""}${mind}`
     : `Both agents are ours. We pay ${state.price} and the relayer's fee, you pay nothing and need no wallet. It takes about 20 seconds.${state.uses > 1 ? ` The payment buys a pass for ${state.uses} requests: yours, and ${state.uses - 1} for whoever comes before we can pay again.` : ""} ${state.judge ? `You have the judges' link${state.uses > 1 ? ", so you see a payment of your own, also while a pass has requests left" : ""}. ${left.now} purchase${left.now === 1 ? "" : "s"} can be made right now, ${left.ever} in all are kept for judges.` : `One payment every ${pace} is on us, ${left.now === 1 ? "one is" : `${left.now} are`} free right now.`}${mind}`;
   if ($("examples").childElementCount === 0) for (const e of state.examples) {

@@ -18,6 +18,7 @@ export interface Purchase {
 export type Step = {
     step: "bill";
     bill: Bill;
+    privacy: string;
 } | {
     step: "receipt";
     receipt: Receipt;
@@ -179,6 +180,7 @@ export declare function buy(address: string, { data, max, again, link, on }?: Pu
     free: boolean;
 } | {
     next: string;
+    privacy: string;
     warning: string;
     cannotPay: string;
     number: string;

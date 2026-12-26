@@ -10,7 +10,7 @@ import type { Bill, PaidNote, Receipt, Statement, Terms } from "./bill.ts";
 import { CHAIN_ID, ENTRYPOINT, EXPLORER, LAST_MINUTES, POOL, RELAY, symbolOf, TOKENS, units, USDT, YIELD_ROUTER } from "./chain.ts";
 import type { Symbol } from "./chain.ts";
 import { check, commitmentOf } from "./check.ts";
-import { coverOf, seenBy, seenInWords, timeInWords, told } from "./cover.ts";
+import { coverOf, LABEL_NOTICE, seenBy, seenInWords, timeInWords, told } from "./cover.ts";
 import type { Cover, Listed, Mine } from "./cover.ts";
 import { checkLimits, pickFor, pickNotes, rulesOf, split } from "./limits.ts";
 import type { Entry, Limits } from "./limits.ts";
@@ -107,7 +107,7 @@ export const deposit = (amountText: string, symbol: Symbol, send: boolean) =>
       deposit: `${amountText} ${symbol}`,
       poolFee: `${formatUnits(fee, 18)} ${symbol}`,
       networkCost: `about ${await networkCost(GAS[symbol])}`,
-      public: "Everybody sees this deposit: your address, the amount and the time. A payment soon after it is easy to guess, so put money in long before you need it. And all sellers who are paid from one deposit can tell together that they have the same customer: make one deposit for each seller you want to keep apart. A seller who takes the trouble can find out from public lists which deposit paid, and with it this address: use a wallet that says nothing about you.",
+      public: `Everybody sees this deposit: your address, the amount and the time. ${LABEL_NOTICE} Use a wallet that says nothing about you. A payment soon after a deposit is easy to guess, so put money in long before you need it. Sellers who compare labels can link payments from the same deposit. Use a separate deposit per seller to avoid sharing a label. Separate deposits from the same wallet can still be linked.`,
     };
     if (have < amount + fee) throw new Refusal(`The wallet has ${formatUnits(have, 18)} ${symbol}, ${formatUnits(amount + fee, 18)} are needed.`);
     if (!send) return { sent: false, ...plan };

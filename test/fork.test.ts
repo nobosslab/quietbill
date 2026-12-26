@@ -96,7 +96,10 @@ test("both agents register, the payer deposits, the pool approves", { timeout: 3
     await measure("register", done.transactions);
   }
   await refused(/0\.02 BNB or more/, "payer", "deposit", "0.01", "--send");
-  assert.equal((await good("payer", "deposit", "0.02")).sent, false);
+  const quote = await good("payer", "deposit", "0.02");
+  assert.equal(quote.sent, false);
+  assert.match(quote.public, /The seller sees the deposit label and can often match it to the wallet/);
+  assert.match(quote.public, /Separate deposits from the same wallet can still be linked/);
   assert.equal((await good("payer", "status")).notes.length, 0, "without --send nothing is deposited");
   await measure("deposit BNB", [(await good("payer", "deposit", "0.02", "--send")).transaction]);
   await measure("deposit USDT, without the approval", [(await good("payer", "deposit", "30", "--token", "USDT", "--send")).transaction]);
@@ -171,6 +174,8 @@ test("pay, inbox, check; a second payment is refused", { timeout: 300_000 }, asy
   const shown = await good("payer", "pay", billFile);
   assert.equal(shown.paid, false);
   assert.equal(shown.relayerFee, "0.000049500000021 BNB");
+  assert.match(shown.privacy, /^The seller sees the deposit label and can often match it to the wallet/);
+  const deposits = (await labels("payer")).map((x) => BigInt(x));
   assert.equal(fork.relayer.relayed, 0, "without --send nothing is paid");
   assert.equal((await good("payee", "inbox")).bills.find((b: Any) => b.number === bill.number).state, "open");
 
@@ -182,6 +187,11 @@ test("pay, inbox, check; a second payment is refused", { timeout: 300_000 }, asy
   const mine = (await good("payee", "inbox")).bills.find((b: Any) => b.number === bill.number);
   assert.deepEqual([mine.state, mine.received, mine.canSpend], ["paid", "0.005 BNB", true]);
 
+  // The seller has only seen the transfer. No receipt file has gone to the seller.
+  const received = (await labels("payee")).map((x) => BigInt(x));
+  assert.equal(received.length, 1, "one incoming note in the seller wallet");
+  assert.ok(deposits.includes(received[0]!), "the seller SDK already knows the original deposit label");
+  assert.equal(received[0], BigInt(receipt.notes[0]!.label), "the receipt carries that same label");
   const r = await run("nobody", "check", paid.receipt);
   assert.equal(r.code, 0);
   assert.match(r.out, /The receipt is good/);

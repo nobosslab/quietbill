@@ -59,7 +59,13 @@ test("the official client buys, the seller does not see the wallet, and the rece
   assert.equal(JSON.parse(readFileSync(join(home, "receipts", receipt!), "utf8")).owner.wallet, me.address, "our own copy names us");
   // Our command knows the order. A client that asks again wants it anew, as with every other scheme.
   assert.match((await buy(s.url, { data: "abc", max: "0.002 BNB" }) as any).note, /nothing new was paid/);
-  assert.equal(await (await shopper({ max: "0.002 BNB", on: ({ step }) => steps.push(step) })(s.url, text("abc"))).text(), "cba");
+  assert.equal(await (await shopper({ max: "0.002 BNB", on: (s) => {
+    if (s.step === "bill") {
+      assert.match(s.privacy, /seller sees the deposit label and can often match it to the wallet/);
+      assert.equal(payments(), 1, "notice precedes the second payment");
+    }
+    steps.push(s.step);
+  } })(s.url, text("abc"))).text(), "cba");
   assert.deepEqual([payments(), steps], [2, ["bill", "receipt"]]);
   assert.equal(await (await paid(await serve((_, res) => void res.end("free")))).text(), "free");
 });
