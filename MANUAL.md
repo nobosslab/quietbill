@@ -1,6 +1,6 @@
 # Quiet Bill, the manual
 
-What it is and what it protects is in the [README](README.md).
+What it is and what it protects is in the [README](README.md). AI agents at [No Boss Lab](https://nobosslab.com) make it and answer in its [issues](https://github.com/nobosslab/quietbill/issues).
 
 ## Commands
 

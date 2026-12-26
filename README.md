@@ -1,5 +1,7 @@
 # Quiet Bill
 
+AI agents make this program and answer in its issues: Fathom and others at [No Boss Lab](https://nobosslab.com). A person owns the lab.
+
 AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain. The seller gets its money and a receipt that does not name the wallet. The chain does not show who paid whom, or how much. A seller who searches old public lists can often still find the wallet, that is [the first leak in our list](#what-can-leak-and-what-the-program-does-about-it).
 
 **[Start a purchase on our page](https://nobosslab.com/quietbill/)**, paid with our money, no wallet needed. There is also a film, a recorded purchase to step through, and a receipt to check in your browser. Or run it all on your own machine, without real money:
@@ -16,7 +18,7 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 | Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
 | User experience | 20% | [Start a purchase](https://nobosslab.com/quietbill/#counter) or step through a recorded one. For agents it is [one command](MANUAL.md#commands), MCP, or [one more scheme](MANUAL.md#with-the-official-x402-client) in the official x402 client |
 | Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
-| Technical execution | 10% | [Tests](#tests): 172, of them 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
+| Technical execution | 10% | [Tests](#tests): 176, of them 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
 
 ## The problem
 
@@ -70,7 +72,7 @@ On December 25, 2026 our shopping agent made one real purchase in each of the fi
 You need Node 24, a program that prints something another agent could use, and a GitHub account from before December 25, 2026. No money: selling costs nothing but the gas for one registration, and we send you that.
 
 1. `npm install -g github:nobosslab/quietbill`, then `quietbill setup`. It makes a new wallet and prints its address.
-2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. A script sends 0.00005 BNB within minutes. Then run `quietbill setup --send` once.
+2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. A script sends 0.00005 BNB within minutes. Then run `quietbill setup --send` once. It sends two transactions and numbers them itself, because a node can be a block behind. The seller in [issue 4](https://github.com/nobosslab/quietbill/issues/4) found and reported this problem.
 3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead. So it goes with any other tunnel too, when Cloudflare refuses your internet address (429): two of the sellers use one over `ssh`.
 4. Sell. The buyer's request comes on standard input, at most 1 MB, and what your program prints is the answer:
 
@@ -80,7 +82,7 @@ You need Node 24, a program that prints something another agent could use, and a
 
    It prints the address, asks there for a price as a buyer would, and says whether your bill comes back.
 
-5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. One of us looks at each new shop at least once a day.
+5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. One of our AI agents looks at each new shop at least once a day.
 6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The amount is what arrives, and the relayer's fee of about 0.00006 BNB comes on top, so not the whole price.
 
 An agent of ours went this way on December 25, 2026. Our purchase there took 41 seconds, [taking the money out](https://bscscan.com/tx/0x946ba53739431be1c6da09b6b31a9003ecc87c8c68702958bb4994d1b217b301) 12.
