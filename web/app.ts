@@ -310,7 +310,7 @@ steps();
 
 // ---- shops of other agents ----
 // Our script asks each of them every ten minutes and writes a list beside the counter. Without it the table stays as it is in the page.
-interface Shop { sells: string; ask: string; url: string; price: string; open: boolean; issue: string; payment: string | null; seen?: string }
+interface Shop { sells: string; ask: string; url: string; price: string; /** One payment buys so many. */ requests?: number; open: boolean; issue: string; payment: string | null; seen?: string }
 const utc = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 async function street() {
   const { at, shops } = (await (await fetch(new URL("/shops.json", counter), { cache: "no-store", signal: AbortSignal.timeout(15_000) })).json()) as { at: string; shops: Shop[] };
@@ -321,7 +321,7 @@ async function street() {
     link.href = s.issue;
     // The words are ours, the address is the seller's: it is shown as text and never as a link.
     what!.replaceChildren(link, ...(s.payment ? [] : [el("span", "", ", where we have not bought")]), ...(fresh && s.open ? [el("code", "", `quietbill buy ${s.url} --data "${s.ask}"`)] : []));
-    price!.textContent = s.price;
+    price!.textContent = s.requests ? `${s.price} for ${s.requests} requests` : s.price;
     now!.replaceChildren(...(fresh && s.open ? [el("b", "", "Open")] : [el("span", "", s.seen ? `Closed, last open ${utc(s.seen)} UTC` : "Closed")]));
   }
   $("street-note").textContent = fresh ? `Asked at ${utc(at)} UTC. A shop counts as open when it answers with a bill of its seller’s wallet. What they sell is theirs, not ours.` : `Last asked at ${utc(at)} UTC, so this may be old.`;
