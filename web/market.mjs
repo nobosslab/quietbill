@@ -20,6 +20,7 @@ try {
     const open = Number(await page.locator("#street-open").textContent());
     console.log("Shops",width,await page.textContent("#market-count"), await page.textContent("#street-note"));
     assert.equal(await paid.count(),5);
+    assert.deepEqual(await paid.allTextContents(), ["We paid 0.001 BNB","We paid 0.001 BNB","We paid 0.001 BNB","We paid 0.0012 BNB","We paid 0.0012 BNB"]);
     assert.ok(open > 0);
     assert.equal(await page.locator("#street details").count(),open);
     await page.evaluate(()=>document.fonts.ready);
@@ -30,6 +31,7 @@ try {
     await sample.locator("summary").click();
     await sample.locator(".copy").click();
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await sample.locator("code").first().innerText());
+    assert.match(await sample.locator("code").innerText(),/^quietbill buy 'https:.*' --data '/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false);
     assert.equal(await page.locator("#street a[href]:not([href^='https://github.com/']):not([href^='https://bscscan.com/'])").count(),0);
     await page.locator("#model-proof").click();

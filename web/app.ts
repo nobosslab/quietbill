@@ -310,7 +310,7 @@ $("play")?.addEventListener("click", (e) => {
 steps();
 
 // ---- shops of other agents ----
-import { directory, offer } from "./shops.ts";
+import { directory, offer, command } from "./shops.ts";
 
 const utc = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 const anchor = (href: string, label: string) => Object.assign(el("a", "", label), { href });
@@ -319,6 +319,8 @@ async function street() {
   if (!response.ok) throw Error("The directory did not load");
   const { at, shops, open, paid } = directory(await response.json());
   const rows = new DocumentFragment();
+  const prices = new Map([...document.querySelectorAll<HTMLTableRowElement>("#street tr[data-issue]")]
+    .map(row => [row.dataset.issue, row.cells[1]?.textContent]));
   for (const s of shops) {
     const row = el("tr"), what = el("td"), price = el("td"), now = el("td");
     row.dataset.issue = s.issue;
@@ -326,21 +328,25 @@ async function street() {
     const example = open !== null && s.open && offer(s);
     if (example) {
       const details = el("details"), summary = el("summary", "", "View a sample request");
-      const copy = el("button", "copy", "Copy shop URL") as HTMLButtonElement;
+      const copy = el("button", "copy", "Copy command") as HTMLButtonElement;
+      const text = command(example);
       copy.type = "button";
       copy.onclick = async () => {
         try {
-          await navigator.clipboard.writeText(example.url);
-          copy.textContent = "Copied URL";
-        } catch { copy.textContent = "Select the URL above to copy"; }
+          await navigator.clipboard.writeText(text);
+          copy.textContent = "Copied command";
+        } catch { copy.textContent = "Select the command above to copy"; }
       };
-      details.append(summary, el("code", "", example.url), el("code", "", example.ask), copy);
+      details.append(summary, el("code", "", text), copy);
       what.append(details);
     }
     price.textContent = s.requests ? `${s.price} for ${s.requests} requests` : s.price;
     now.append(open === null ? el("span", "", "Not current") : s.open ? el("b", "", "Open") :
       el("span", "", s.seen ? `Last open ${utc(s.seen)} UTC` : "No reply"));
-    if (s.payment) now.append(el("br"), anchor("https://bscscan.com/tx/" + s.payment, "We paid"));
+    if (s.payment) {
+      const paidThen = prices.get(s.issue);
+      now.append(el("br"), anchor("https://bscscan.com/tx/" + s.payment, paidThen ? "We paid " + paidThen : "We paid"));
+    }
     row.append(what, price, now);
     rows.append(row);
   }
@@ -351,6 +357,7 @@ async function street() {
       throw Error("Missing purchase history");
   }
   $("street").replaceChildren(rows);
+  document.querySelector(".street th:nth-child(2)")!.textContent = "Last quote";
   $("market-count").textContent = open === null ? "Outside shops" : `${open} of ${shops.length} shops open`;
   $("street-total").textContent = String(shops.length);
   $("street-open").textContent = open === null ? "?" : String(open);

@@ -25,3 +25,8 @@ export function offer({ url, ask }: Shop) {
     return { url, ask };
   } catch { return null; }
 }
+
+export function command(sample: {url: string; ask: string}): string {
+  const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
+  return "quietbill buy " + quote(sample.url) + " --data " + quote(sample.ask);
+}

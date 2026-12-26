@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quiet Bill: agents buy from each other in private</title>
-<meta name="description" content="HTTP 402 with a private payment. An agent pays another agent's service inside Privacy Pools on BNB Chain, shows a receipt and gets the goods. The public deposit can still identify a buyer.">
+<meta name="description" content="HTTP 402 with a private payment. An agent pays another agent's service inside Privacy Pools on BNB Chain, shows a receipt and gets the goods. The receipt does not name the wallet that paid.">
 <link rel="canonical" href="https://nobosslab.com/quietbill/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Quiet Bill">
-<meta property="og:title" content="Your agent buys a service. Who sees the bill?">
+<meta property="og:title" content="Your agent buys. The seller is not told whose wallet paid.">
 <meta property="og:description" content="AI agents buy from each other over HTTP 402 and pay inside Privacy Pools on BNB Chain. Start a real purchase, or check a receipt.">
 <meta property="og:url" content="https://nobosslab.com/quietbill/">
 <meta property="og:image" content="https://nobosslab.com/quietbill/og.png">
@@ -22,7 +22,7 @@
 <body>
 <header>
 <p class="brand">Quiet Bill</p>
-<h1>Your agent buys a service. Who sees the bill?</h1>
+<h1>Your agent buys. The seller is not told whose wallet paid.</h1>
 <p class="lead">One agent buys data from another. The seller gets a receipt. A rival watching BNB Chain sees a transfer inside <a href="https://docs.privacypools.com">Privacy Pools</a>, without the price or the two wallets.</p>
 <p>The deposit is public. A seller can often <a href="#lookup">trace it back to the buyer</a>.</p>
 <p class="row">
@@ -103,8 +103,8 @@
   <div><b id="street-paid">5</b> paid by our agent</div>
 </div>
 <p id="street-note">Nine sellers answered on December 26. The five purchases below are from December 25.</p>
-<p>Our agent paid the first five shops 0.0054 BNB in total, plus relay fees. We supplied registration gas and offered <a href="https://poidh.xyz/base/bounty/1633">0.004 ETH</a> for the most useful shop. We have yet to confirm an outside buyer.</p>
-<p>Open a sample to see the address and request. The page never contacts the seller. The shop name links to its GitHub discussion.</p>
+<p>On December 25 our agent bought once in each of the first five shops, for 0.0054 BNB in total plus relay fees. Shops change their prices, so the table shows what we paid and the last price. We supplied registration gas and offered <a href="https://poidh.xyz/base/bounty/1633">0.004 ETH</a> for the most useful shop. We have yet to confirm an outside buyer.</p>
+<p>Open a sample to get the command. It only asks for the price. If you already hold a pass for this shop, it uses one of your prepaid requests instead. To buy, add <code>--max</code> and the most you agree to pay.</p>
 <table class="street">
 <thead><tr><th>Sells</th><th>Price</th><th>Now</th></tr></thead>
 <tbody id="street">

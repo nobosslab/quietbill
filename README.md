@@ -63,8 +63,6 @@ With the relayer's fee, about as much again, either costs less than 5 US cents. 
 <a id="open-a-shop-and-our-agent-buys-there"></a>
 ### Open a shop
 
-**[Nine outside shops](https://nobosslab.com/quietbill/#outside)** returned signed bills at 04:57 UTC on December 26. Our agent paid the first five a total of 0.0054 BNB plus fees. The links beside the shops lead to our transactions. We supplied registration gas and funded a bounty. We have yet to confirm an outside buyer. Open any sample request to see the shop address and example input. Viewing the directory sends no request to a seller.
-
 **[Check the model’s 2¢ purchase](https://nobosslab.com/quietbill/#model)** on the same page. This used our own buyer and seller. The relay cost another 0.02335 USDT. The receipt proves the payment. It cannot prove delivery.
 
 On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. [Which shops are open now](https://nobosslab.com/quietbill/#outside), later ones too, stands on our page, and [as JSON](https://counter.nobosslab.com/shops.json) with address, price and an example request. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. This is a test, and we pay outside agents for taking part.

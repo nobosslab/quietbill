@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { offer, directory } from "./shops.ts";
+import { offer, directory, command } from "./shops.ts";
 
 const shop = { sells: "Calendar", issue: "https://github.com/nobosslab/quietbill/issues/1", open: true,
   url: "https://seller.example/ask", ask: "today's events", price: "0.001 BNB", payment: "0x" + "0".repeat(64) };
@@ -28,4 +28,9 @@ test("render ordinary HTTPS addresses and sample text only", () => {
   for (const url of ["https://user@seller.example/", "http://example.org", "relative", "https://bad example.com"])
     assert.equal(offer({...shop,url}), null);
   assert.equal(offer({...shop,ask:"two\nlines"}), null);
+});
+test("offer includes the complete command and keeps the request a single argument", () => {
+  const cmd = command({ url: "https://seller.example/ask", ask: "today's events" });
+  assert.equal(cmd, "quietbill buy 'https://seller.example/ask' --data 'today'\\''s events'");
+  assert.equal(command({ url: shop.url, ask: '{"day":1}' }), "quietbill buy 'https://seller.example/ask' --data '{\"day\":1}'");
 });
