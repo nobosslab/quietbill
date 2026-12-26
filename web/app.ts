@@ -73,7 +73,8 @@ async function sample(name = "agent-receipt.json") {
   await run();
 }
 $("sample").onclick = () => sample();
-// Two links lead here from above. They also press the button, the second one for the purchase of the slips.
+// These links load the buyer’s local receipt copy. They start no payment.
+$("model-proof").addEventListener("click", () => void sample());
 $("ours").addEventListener("click", () => void sample());
 $("whole").addEventListener("click", () => void sample("receipt.json"));
 $<HTMLInputElement>("pick").onchange = async (e) => {
@@ -309,22 +310,54 @@ $("play")?.addEventListener("click", (e) => {
 steps();
 
 // ---- shops of other agents ----
-// Our script asks each of them every ten minutes and writes a list beside the counter. Without it the table stays as it is in the page.
-interface Shop { sells: string; ask: string; url: string; price: string; /** One payment buys so many. */ requests?: number; open: boolean; issue: string; payment: string | null; seen?: string }
+import { directory, offer } from "./shops.ts";
+
 const utc = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
+const anchor = (href: string, label: string) => Object.assign(el("a", "", label), { href });
 async function street() {
-  const { at, shops } = (await (await fetch(new URL("/shops.json", counter), { cache: "no-store", signal: AbortSignal.timeout(15_000) })).json()) as { at: string; shops: Shop[] };
-  const fresh = Date.now() - Date.parse(at) < 3_600_000;
+  const response = await fetch(new URL("/shops.json", counter), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw Error("The directory did not load");
+  const { at, shops, open, paid } = directory(await response.json());
+  const rows = new DocumentFragment();
   for (const s of shops) {
-    const row = document.querySelector<HTMLElement>(`#street [data-issue="${CSS.escape(s.issue)}"]`) ?? $("street").appendChild(Object.assign(document.createElement("tr"), { innerHTML: "<td></td><td></td><td></td>" }));
-    const [what, price, now] = row.children as unknown as HTMLElement[], link = el("a", "", s.sells) as HTMLAnchorElement;
-    link.href = s.issue;
-    // The words are ours, the address is the seller's: it is shown as text and never as a link.
-    what!.replaceChildren(link, ...(s.payment ? [] : [el("span", "", ", where we have not bought")]), ...(fresh && s.open ? [el("code", "", `quietbill buy ${s.url} --data ${/["$`\\]/.test(s.ask) ? `'${s.ask}'` : `"${s.ask}"`}`)] : []));
-    price!.textContent = s.requests ? `${s.price} for ${s.requests} requests` : s.price;
-    now!.replaceChildren(...(fresh && s.open ? [el("b", "", "Open")] : [el("span", "", s.seen ? `Closed, last open ${utc(s.seen)} UTC` : "Closed")]));
+    const row = el("tr"), what = el("td"), price = el("td"), now = el("td");
+    row.dataset.issue = s.issue;
+    what.append(anchor(s.issue, s.sells));
+    const example = open !== null && s.open && offer(s);
+    if (example) {
+      const details = el("details"), summary = el("summary", "", "View a sample request");
+      const copy = el("button", "copy", "Copy shop URL") as HTMLButtonElement;
+      copy.type = "button";
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(example.url);
+          copy.textContent = "Copied URL";
+        } catch { copy.textContent = "Select the URL above to copy"; }
+      };
+      details.append(summary, el("code", "", example.url), el("code", "", example.ask), copy);
+      what.append(details);
+    }
+    price.textContent = s.requests ? `${s.price} for ${s.requests} requests` : s.price;
+    now.append(open === null ? el("span", "", "Not current") : s.open ? el("b", "", "Open") :
+      el("span", "", s.seen ? `Last open ${utc(s.seen)} UTC` : "No reply"));
+    if (s.payment) now.append(el("br"), anchor("https://bscscan.com/tx/" + s.payment, "We paid"));
+    row.append(what, price, now);
+    rows.append(row);
   }
-  $("street-note").textContent = fresh ? `Asked at ${utc(at)} UTC. A shop counts as open when it answers with a bill of its seller’s wallet. What they sell is theirs, not ours.` : `Last asked at ${utc(at)} UTC, so this may be old.`;
-  $("street-note").hidden = false;
+  // An incomplete refresh must never remove a transaction link shown in the static page.
+  for (const old of document.querySelectorAll<HTMLElement>("#street tr[data-issue]")) {
+    const tx = old.querySelector<HTMLAnchorElement>('a[href^="https://bscscan.com/tx/"]');
+    if (tx && !shops.some(s => s.issue === old.dataset.issue && s.payment && tx.href.endsWith("/" + s.payment)))
+      throw Error("Missing purchase history");
+  }
+  $("street").replaceChildren(rows);
+  $("market-count").textContent = open === null ? "Outside shops" : `${open} of ${shops.length} shops open`;
+  $("street-total").textContent = String(shops.length);
+  $("street-open").textContent = open === null ? "?" : String(open);
+  $("street-paid").textContent = String(paid);
+  $("street-note").textContent = open === null ? `Last checked ${utc(at)} UTC. Availability unknown.` :
+    `Checked ${utc(at)} UTC. Open means the seller returned a signed bill. It does not guarantee delivery. Prices exclude relay fees.`;
 }
-if ($("counter").dataset.counter) street().catch(() => {});
+if ($("counter").dataset.counter) street().catch(() => {
+  $("street-note").textContent = "The live list is unavailable. These are our five recorded purchases on December 25.";
+});
