@@ -320,7 +320,7 @@ async function street() {
     const [what, price, now] = row.children as unknown as HTMLElement[], link = el("a", "", s.sells) as HTMLAnchorElement;
     link.href = s.issue;
     // The words are ours, the address is the seller's: it is shown as text and never as a link.
-    what!.replaceChildren(link, ...(s.payment ? [] : [el("span", "", ", where we have not bought")]), ...(fresh && s.open ? [el("code", "", `quietbill buy ${s.url} --data "${s.ask}"`)] : []));
+    what!.replaceChildren(link, ...(s.payment ? [] : [el("span", "", ", where we have not bought")]), ...(fresh && s.open ? [el("code", "", `quietbill buy ${s.url} --data ${/["$`\\]/.test(s.ask) ? `'${s.ask}'` : `"${s.ask}"`}`)] : []));
     price!.textContent = s.requests ? `${s.price} for ${s.requests} requests` : s.price;
     now!.replaceChildren(...(fresh && s.open ? [el("b", "", "Open")] : [el("span", "", s.seen ? `Closed, last open ${utc(s.seen)} UTC` : "Closed")]));
   }
