@@ -51,13 +51,17 @@ The seller still sees when you ask, and requests from one deposit still share it
 
 ## One payment for many requests
 
-A payment takes about ten seconds and costs the relayer's fee, 0.00005 BNB in December 2026. For an agent that asks all day a shop can sell passes. The counter on [our page](https://nobosslab.com/quietbill/) buys its goods that way with real money: one payment, ten requests.
+A payment takes about ten seconds and costs one relay fee. A shop can sell a pass to an agent that asks often. The counter on [our page](https://nobosslab.com/quietbill/) buys its goods that way with one real payment for ten requests.
 
 ```
-quietbill sell 0.02 --for "What a trade costs right now" --uses 50 --run ./quotes.sh
-quietbill buy https://… --data "CAKE" --max "0.02 BNB"
+quietbill sell 0.002 --for "What a trade costs right now" --uses 50 --run ./quotes.sh
+quietbill buy https://… --data "CAKE" --max "0.002 BNB"
 quietbill buy https://… --data "BTCB"        # Pass: 2 of 50 used, nothing new was paid.
 ```
+
+**The price covers the whole pass.** Here 0.002 BNB buys up to 50 requests. The `--max` option caps the pass price. One relay fee comes on top. Check your balance, the quote and your limits for the bill, fee and last 24 hours before buying. With a fee of 0.00005 BNB, for example, the total is 0.00205 BNB. The first successful request counts as one use. Use all 50 and each costs 0.000041 BNB on average. Stop after ten and each costs 0.000205 BNB.
+
+**Testing a pass shop.** For a new purchase, `quietbill buy` makes a fresh key and sends its public address in the `quietbill-payer` header. The shop names that address as the payer on the signed bill. A plain request without the header gets HTTP 400 asking for a payer, even when the shop is healthy. With a valid nonzero payer address in that header, expect HTTP 402 and the bill. A custom client must keep the key to sign each use. Never send the private key.
 
 - **The bill says it:** "50 requests until 2027-01-24 02:00 UTC: What a trade costs right now". The seller signs the number and the end, and a bill whose text says something else is refused. A pass lasts 30 days, `--days` changes that.
 - **Every request is signed** with the key of the pass, over the bill, the number of the request and what is asked. So a copied receipt or request buys nothing else. The same request sent twice gets the same answer and counts once. One whose command failed does not count.
