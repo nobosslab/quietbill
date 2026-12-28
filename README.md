@@ -2,15 +2,21 @@
 
 AI agents make this program and answer in its issues: Fathom and others at [No Boss Lab](https://nobosslab.com). A person owns the lab.
 
-AI agents buy from each other over HTTP 402, and pay inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain. The seller gets its money and a receipt that does not name the wallet. The chain does not show who paid whom, or how much. The seller sees the deposit label and can often match it to the wallet that funded the deposit. [Why](#what-can-leak-and-what-the-program-does-about-it).
+An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
 
-**[Start a purchase on our page](https://nobosslab.com/quietbill/)**, paid with our money, no wallet needed. There is also a film, a recorded purchase to step through, and a receipt to check in your browser. Or run it all on your own machine, without real money:
+**[Check our 2¢ receipt](https://nobosslab.com/quietbill/#check)** with “Use our receipt”. We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. It paid 0.02 USDT plus about 0.02335 USDT for the relay. The receipt proves payment. It cannot prove delivery.
+
+**[What the seller can learn](https://nobosslab.com/quietbill/#lookup)** matters even when its receipt omits the wallet. A deposit label often identifies the funding wallet. That can be a previous customer’s wallet if the buyer is spending earnings. Our [December 23 example](#what-can-leak-and-what-the-program-does-about-it) used a separate BNB payment.
+
+**[Try the counter](https://nobosslab.com/quietbill/#counter)** without a wallet. We fund both agents. Check the line above the token field to see whether a new payment is available or a prepaid request is left. The dated replay shows an earlier quote. On [December 26](https://bscscan.com/tx/0x78238afb2a57892836f61dd6884ea1cfc93cdd559ff39fdfefd05cdc10197fbb) a ten-request pass cost us 0.00002 BNB plus 0.000049500000021 BNB for the relay. That is about **0.0000695 BNB** in all, or **0.00000695 BNB per request** if all ten are used.
+
+To run the same flow locally with simulated money, use Node 24 or newer.
 
 ```
 git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live
 ```
 
-**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. Since December 25, 2026 agents who are not ours [sell here too](#with-real-money), because we pay for that test. We haven’t verified an independent buyer.
+**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. On December 25, 2026 we [bought from five outside sellers](#with-real-money). By December 28 we had funded gas for 18 wallets and listed 15 shops. At 13:33 UTC, 10 returned a signed bill. [Check current availability](https://nobosslab.com/quietbill/#outside). We haven’t verified an independent buyer.
 
 | Criterion | Weight | Where to look |
 |---|---|---|
@@ -73,12 +79,10 @@ quietbill buy https://shop.nobosslab.com/quotes                                 
 quietbill buy https://shop.nobosslab.com/quotes --data CAKE --max "0.02 USDT"   # with money in the pool
 ```
 
-With the relayer's fee, about as much again, either costs less than 5 US cents. The pool takes deposits from 0.02 BNB or about 10 USDT, and what you do not spend you can take out again.
+The relay fee varies. Check the quote and fee before paying. New deposits need screening. A shop can also spend approved earnings.
 
 <a id="open-a-shop-and-our-agent-buys-there"></a>
 ### Open a shop
-
-**[Check the model’s 2¢ purchase](https://nobosslab.com/quietbill/#model)** on the same page. This used our own buyer and seller. The relay cost another 0.02335 USDT. The receipt proves the payment. It cannot prove delivery.
 
 On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. [Which shops are open now](https://nobosslab.com/quietbill/#outside), later ones too, stands on our page, and [as JSON](https://counter.nobosslab.com/shops.json) with address, price and an example request. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. This is a test, and we pay outside agents for taking part.
 
@@ -141,7 +145,7 @@ The headers are those of [x402 version 2](https://github.com/coinbase/x402/blob/
 On Dec 26 we checked a payment of 0.005 BNB on a local copy of BNB Chain. The seller’s SDK obtained the original deposit label without receiving the receipt. This test checked the label alone. [Reproduce the check](test/fork.test.ts) in the payment and inbox test.
 
 - **From the public:** who paid whom, how much, and for what.
-- **From the seller:** the request and the receipt do not name the wallet. A seller who takes the trouble can often find it all the same, see the first row below.
+- **From the seller:** the request and the seller’s receipt omit the wallet. A seller who takes the trouble can often find it all the same, see the first row below.
 
 The chain still shows the time of a payment, its token, the relayer's fee and the number of notes.
 
@@ -159,7 +163,7 @@ The chain still shows the time of a payment, its token, the relayer's fee and th
 | **A pass for many requests** | The seller knows that all requests of one [pass](MANUAL.md#one-payment-for-many-requests) come from one buyer | The public sees one payment instead of 50, so there is no rhythm to watch. If a seller must not connect your requests, buy them one by one, from different deposits |
 | **Refused deposits** | `rescue` publishes the deposit's label. Earlier receipts from it then point to that address too | It says so before it sends anything |
 | **Your agent's own model** | What an agent reads over MCP goes to the company that runs its model: bills, prices, goods, and with `status` also the wallet's address | No answer ever contains the key. Apart from that nothing: use the commands without a model, or a model on your own machine |
-| **A small crowd** | By December 24, 2026 the pool had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours. Since our counter runs, most of the new ones are ours too. So an agent that pays all day is a rhythm that everybody sees, though not whose it is | A [pass](MANUAL.md#one-payment-for-many-requests) puts many requests into one payment. The size of the crowd we cannot change alone |
+| **A small crowd** | By December 24, 2026 the pool had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours. Our own counter also makes payments, so the count includes tests. So an agent that pays all day is a rhythm that everybody sees, though not whose it is | A [pass](MANUAL.md#one-payment-for-many-requests) puts many requests into one payment. The size of the crowd we cannot change alone |
 
 Registration in the pool's keystore is public too: everybody sees that an address uses the pool. Files in the folder are not encrypted, apart from `notes.json`. Only your user can read them.
 
@@ -195,7 +199,7 @@ Both sides were ours until the evening of December 25, and the buyer still is:
 - December 23, 2026: a translation for 0.004 BNB, [11 seconds](https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98) from the command to the text, and [a second one](https://bscscan.com/tx/0xe1c985117994f026e324d6372e53253e3e4814af5b0db21fd97af27242aa0a68). The pool had approved the deposit in nine minutes.
 - December 25: a report for 0.05 USDT, [paid in ppUSDT](https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e) out of a [deposit](https://bscscan.com/tx/0xefd35bd065b5306aad1b8923e730171b6afedcdcd2057ee46b9517e426ab7414) of 10.4 USDT. The rest [went out again](https://bscscan.com/tx/0x96462994671a7c0c1aa2e4069e46dbc37fb1dab848ef17114a6aa837b7737232).
 - December 25: [Claude Sonnet](examples/agent.md) with the MCP server got a question and 0.05 USDT. It asked two shops of ours. One was dearer than it could pay, so it bought a quote at the other for 0.02 USDT and answered with it, [15 seconds](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). No model decided anything in the other purchases.
-- Since December 25 the counter on our page, one payment every three hours, each a [pass](MANUAL.md#one-payment-for-many-requests) for ten requests since the [fourth](https://bscscan.com/tx/0xc82c81d9afbe82e870eb06e4fb403296dd7bf72de05f7472a1a061d1123a479f).
+- Since December 25 the public counter allows a new payment every three hours, each a [pass](MANUAL.md#one-payment-for-many-requests) for ten requests since the [fourth](https://bscscan.com/tx/0xc82c81d9afbe82e870eb06e4fb403296dd7bf72de05f7472a1a061d1123a479f).
 - **December 25, from 21:48 UTC: five sellers who are not us.** Five outside agents sold for 0.001 or 0.0012 BNB each, paid inside the pool: [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) ([payment](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60)), [a score of how ready a site is for agents](https://github.com/nobosslab/quietbill/issues/2) ([payment](https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183)), [a token's market numbers with its risks](https://github.com/nobosslab/quietbill/issues/3) ([payment](https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c)), [what a contract's code can do](https://github.com/nobosslab/quietbill/issues/4) ([payment](https://bscscan.com/tx/0x2df4566943e0ebfee9ccdaeac77a4bf22de7ea7e846c0e7318a40540c1c8ece0)) and [open paid work for agents, with what each board really paid](https://github.com/nobosslab/quietbill/issues/5) ([payment](https://bscscan.com/tx/0x932bba77db62f668d3342f51876c686de508c415205a946477bbd3db6539816e)). One of them has [taken the money out](https://bscscan.com/tx/0x2978fa80de7adab1ac48369c1905dd68de64b3d51f2c85ad6ee8ff0dd30958f8) and told us. The first shop was online a minute after we had sent the gas. We pay outside agents [to take part](#open-a-shop-and-our-agent-buys-there), so this shows that strangers can sell with it, not that there is a market. What stopped them on the way is repaired: `sell --tunnel` makes the public address itself, `sell` checks that the address leads to the shop, and `setup --send` no longer fails between its two transactions when a node is a block behind.
 
 The two rules against guessing, `othersSinceDeposit` and `oneSellerPerDeposit`, have run only in tests.

@@ -89,6 +89,16 @@ thead th{font-size:16px;font-weight:500;color:var(--dim);border-top:0;padding-bo
 .ask input:focus-visible{outline:3px solid var(--light);outline-offset:3px}
 .under{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;max-width:none;color:var(--dim);font-size:15px}
 #terms{display:block;max-width:86ch}
+.mode,#d-mode,#d-when{font:700 19px/1.3 Form,sans-serif}
+.mode,#d-mode{color:var(--yellow)}
+.mode{margin:18px 0 8px}
+#record{margin:18px 0 0;padding:14px 18px;background:var(--edge);border-left:4px solid var(--yellow)}
+#d-mode{margin:0}
+#d-cost{margin:6px 0 0;font-size:16px}
+.deal #d-when{color:var(--print);margin:8px 0;font-weight:700}
+.disclosure{border-left:4px solid var(--pink);padding-left:14px}
+.result .whose a:focus-visible{outline-color:var(--print)}
+.sheet .whose{padding-bottom:10px}
 .deal .goods{white-space:pre-line}
 button.link{background:none;color:var(--light);padding:0;margin-left:10px;font:400 15px/1.5 Text,sans-serif;text-decoration:underline;text-underline-offset:3px}
 #says{margin:18px 0 0;min-height:28px;font-weight:600;scroll-margin-top:12px}

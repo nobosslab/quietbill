@@ -40,6 +40,31 @@ try {
     await page.locator("#result").screenshot({path:folder + "/receipt"+width+".png"});
     assert.match(await page.textContent("#result"),/QB-6NQQXV/);
     assert.equal(await page.locator("#result .stamp").textContent(),"Paid");
+    for (const where of ["#model", "#check", "#result"])
+      assert.match(await page.locator(where + ' a[href="#lookup"]').first().innerText(),/December 23/);
+    // Recorded costs stay with the recorded bill. The next visitor may use a pass.
+    const last = { at: 1798308131, text: "CAKE", goods: "Sample", steps: [{step:"goods",ms:30118}],
+      fee: "0.000049500000021 BNB", receipt: {bill: {price:"0.00002 BNB", uses:10}} };
+    const status = {open:true, network:"bnb", pays:true, uses:10, price:"0.00002 BNB", hours:3,
+      left:{now:1}, examples:["CAKE"], last};
+    await page.route("**/live", r=>r.fulfill({ json:status, headers:{"access-control-allow-origin":"*"} }));
+    await page.reload();
+    await page.locator("#d-cost").waitFor();
+    assert.match(await page.innerText("#next-mode"), /New payment/);
+    assert.match(await page.innerText("#d-cost"), /0\.0000695 BNB.*0\.00000695 BNB.*only if all 10/);
+    assert.match(await page.innerText("#d-when"), /Dec 26 replay.*18:02 UTC/);
+    assert.ok(await page.evaluate(()=>document.querySelector("#d-when").getBoundingClientRect().bottom <= document.querySelector("#d-goods").getBoundingClientRect().top));
+    Object.assign(status, {pays:false, pass:{left:4,of:10}});
+    await page.reload();
+    await page.locator("#d-when").waitFor();
+    assert.match(await page.innerText("#next-mode"), /Pass · 4 left/);
+    assert.equal(await page.innerText("#buy"), "Use the pass");
+    // A later payment can come on another day and have another price.
+    Object.assign(last, { at:1798394531, fee:"0.00003 BNB", receipt:{bill:{price:"0.00001 BNB",uses:2}} });
+    await page.reload();
+    await page.locator("#d-cost").waitFor();
+    assert.match(await page.innerText("#d-when"), /Dec 27 replay/);
+    assert.match(await page.innerText("#d-cost"), /0\.00004 BNB.*0\.00002 BNB.*all 2/);
     await page.route("**/shops.json",r=>r.fulfill({ json:{ shops:[],at:new Date().toISOString() } }));
     await page.reload();
     await page.waitForFunction(()=>document.getElementById("street-note").textContent.includes("unavailable"));

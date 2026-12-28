@@ -18,6 +18,11 @@ function show(r: Result) {
     const { bill, payer, owner } = r.receipt, head = el("div", "bill");
     for (const [k, v] of [["Bill", bill.number], ["For", bill.text], ["Amount", symbolOf(bill.token) === "BNB" ? bill.price : `${bill.price} (${units(bill.amount, bill.token)})`], ["Payee", bill.payee], ["Payer", payer], ...(owner ? [["Buyer's wallet", owner.wallet] as const] : [])] as const) head.append(el("b", "", k), el("span", "", v));
     parts.push(head);
+    if (r.ok) {
+      const notice = el("p", "whose", "The seller can often identify the wallet that funded the deposit. It may belong to a different buyer. ");
+      notice.append(anchor("#lookup", "How we checked our December 23 payment."));
+      parts.push(notice);
+    }
     if (r.ok && r.payer !== "wallet") parts.push(el("p", "whose", r.payer === "named" ? "This proves that the address in the bill paid, not whose address it is." : "The bill names no payer, so whoever has this file could have signed it as the payer."));
   }
   // What is wrong comes first, the rest keeps its order.
@@ -132,7 +137,7 @@ function fill(d: Deal & Pick<Job, "free">, text: string, goods: string) {
   $("d-number").textContent = d.number ?? "…";
   $("d-for").textContent = d.receipt?.bill.text ?? (state!.uses > 1 ? `${state!.uses} requests: ${state!.offer}` : state!.offer);
   $("d-price").textContent = d.receipt?.bill.price ?? state!.price;
-  $("d-fee").textContent = d.fee?.replace(/(\.\d*?[1-9]\d{0,2})\d*/, "$1") ?? "its fee";
+  $("d-fee").textContent = d.fee ?? "its fee";
   $("d-goods").textContent = goods;
   const link = $<HTMLAnchorElement>("d-link"), copy = $("d-copy"), hash = d.receipt?.transaction;
   link.hidden = !hash || state!.network === "copy";
@@ -141,6 +146,21 @@ function fill(d: Deal & Pick<Job, "free">, text: string, goods: string) {
   copy.textContent = hash ? `${hash}, on a private copy of BNB Chain, so BscScan does not know it.` : "";
   shownReceipt = d.receipt;
   $("d-receipt").hidden = !hash;
+  const cost = $("d-cost");
+  cost.textContent = receiptCost(d);
+  cost.hidden = !cost.textContent;
+}
+
+// Show the actual payment, never a promise of the next fee. Round only for display.
+function receiptCost(d: Deal & Pick<Job, "free">) {
+  const bill = d.receipt?.bill;
+  if (!bill || !/^\d+(?:\.\d+)? BNB$/.test(bill.price) || !/^\d+(?:\.\d+)? BNB$/.test(d.fee ?? "")) return "";
+  const uses = bill.uses ?? 1;
+  const total = parseFloat(bill.price) + parseFloat(d.fee!);
+  const fmt = (n: number) => n.toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 6 });
+  const who = state!.network === "copy" ? "Simulated cost" : d.free ? "Original pass cost" : "Our cost";
+  return `${who} ≈ ${fmt(total)} BNB including the relay.` +
+    (uses > 1 ? ` That averages ≈ ${fmt(total / uses)} BNB per request only if all ${uses} are used.` : "");
 }
 const MONEY = () => (state!.network === "copy" ? "It ran on a private copy of BNB Chain, without real money." : "It was paid with real money, ours.");
 const OURS = "Both agents are ours, programs without a model. The seller asked PancakeSwap's contracts, all in one block.";
@@ -148,7 +168,7 @@ const WHAT = "Here a visitor sends our buyer agent to our seller agent, with our
 /** A purchase during which the counter itself ended and began anew. */
 const AGAIN = (d: Deal) => (d.restarted ? " Our counter was stopped in the middle of it and went on by itself, without paying twice. So this one took longer." : "");
 /** What the payment of a purchase bought besides. */
-const REST = () => (state!.uses > 1 ? ` The payment bought a pass for ${state!.uses} requests. The others go to whoever comes before we can pay again.` : "");
+const REST = (uses = 1) => (uses > 1 ? ` The payment bought a pass for ${uses} requests. The others go to whoever comes before we can pay again.` : "");
 const clock = (at: Date) => at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 /** Says it under the form. A link leads to a place on this page. */
 function say(text: string, ...link: [string, string] | []) {
@@ -159,12 +179,21 @@ function say(text: string, ...link: [string, string] | []) {
 function showLast(d: Deal) {
   fill(d, d.text ?? "(what a visitor asks stays with that visitor)", d.goods ?? "(so does the answer)");
   const at = new Date(d.at! * 1000);
-  $("d-note").textContent = `The last purchase here. Finished ${at.toLocaleDateString("en-US", { month: "long", day: "numeric" })} at ${clock(at)}, ${seconds(d.steps.at(-1)!.ms)} after it began.${AGAIN(d)} ${MONEY()}${REST()} ${OURS}`;
+  const date = at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const replay = `${date} replay · ${at.getUTCFullYear()} · ${at.toISOString().slice(11, 16)} UTC`;
+  $("d-mode").textContent = replay + (d.text ? ` · ${d.text}` : "");
+  $("d-when").textContent = replay;
+  $("d-when").hidden = false;
+  $("d-note").textContent = `The last payment here took ${seconds(d.steps.at(-1)!.ms)} from request to answer.${AGAIN(d)} ${MONEY()}${REST(d.receipt?.bill.uses)} ${OURS}`;
 }
 function showJob(j: Job, text: string) {
   fill(j, text, j.goods ?? "…");
-  $("deal-title").textContent = "Your purchase";
-  $("d-note").textContent = j.state === "done" ? (j.free ? `Your request was number ${j.pass!.n} of ${j.pass!.of} of a pass, and nothing new was paid. Above are the bill and the payment of that pass. On the chain it is one payment, whatever is asked with it.` : `Your purchase took ${seconds(j.steps.at(-1)!.ms)}.${AGAIN(j)} ${MONEY()}${REST()}`) + ` ${OURS}` : OURS;
+  $("deal-title").textContent = "Your request";
+  $("d-mode").textContent = j.free
+    ? j.pass ? `Pass · request ${j.pass.n} of ${j.pass.of} · ${j.pass.of - j.pass.n} left when served` : "Pass · no new payment"
+    : j.state === "failed" ? "Payment attempt" : j.receipt ? "New payment · receipt available" : "New payment requested";
+  $("d-when").hidden = true;
+  $("d-note").textContent = j.state === "done" ? (j.free ? `Your request was number ${j.pass!.n} of ${j.pass!.of} of a pass, and nothing new was paid. Above are the bill and the payment of that pass. On the chain it is one payment, whatever is asked with it.` : `Your purchase took ${seconds(j.steps.at(-1)!.ms)}.${AGAIN(j)} ${MONEY()}${REST(j.receipt?.bill.uses ?? state!.uses)}`) + ` ${OURS}` : OURS;
   if (j.state === "done") return say(`Done after ${seconds(j.steps.at(-1)!.ms)}${j.pass ? `, with request ${j.pass.n} of ${j.pass.of} of the pass` : ""}. ${j.goods!.split("\n")[0]}.`, "Check the receipt, or look at the transaction", "#slips");
   say(
     j.state === "waiting" ? `${j.before} purchase${j.before === 1 ? "" : "s"} before yours. One runs at a time.`
@@ -202,6 +231,8 @@ async function look({ first = false, mine = false } = {}) {
   $("play")?.classList.toggle("plain", state.open);
   const mind = state.network === "copy" ? " This counter runs on a private copy of BNB Chain, without real money." : "";
   buy.textContent = state.pays || !pass ? "Get a quote" : "Use the pass";
+  $("next-mode").textContent = !state.pays && pass ? `Pass · ${pass.left} left · already paid`
+    : state.network === "copy" ? "New payment · simulation" : "New payment · Lab pays";
   $("terms").textContent = !state.pays && pass ? `Both agents are ours, you pay nothing and need no wallet. The last payment bought a pass for ${pass.of} requests, and ${pass.left === 1 ? "one is" : `${pass.left} are`} left. Yours is one of them: our buyer signs it, nothing new is paid, and it takes two or three seconds.${state.next ? ` The next payment can start at ${clock(new Date(state.next))}.` : ""}${mind}`
     : `Both agents are ours. We pay ${state.price} and the relayer's fee, you pay nothing and need no wallet. It takes about 20 seconds.${state.uses > 1 ? ` The payment buys a pass for ${state.uses} requests: yours, and ${state.uses - 1} for whoever comes before we can pay again.` : ""} ${state.judge ? `You have the judges' link${state.uses > 1 ? ", so you see a payment of your own, also while a pass has requests left" : ""}. ${left.now} purchase${left.now === 1 ? "" : "s"} can be made right now, ${left.ever} in all are kept for judges.` : `One payment every ${pace} is on us, ${left.now === 1 ? "one is" : `${left.now} are`} free right now.`}${mind}`;
   if ($("examples").childElementCount === 0) for (const e of state.examples) {
@@ -211,7 +242,7 @@ async function look({ first = false, mine = false } = {}) {
   if (first && !token.value) token.value = state.examples[0]!; // so one press is enough, and nobody buys what they do not see
   buy.disabled = running;
   if (mine) return;
-  $("deal-title").textContent = state.open ? "Start a purchase yourself" : "The last live purchase";
+  $("deal-title").textContent = state.open ? "Ask for a quote" : "The last recorded purchase";
   if (state.last) showLast(state.last);
   else $("deal").hidden = true;
   if (state.open) return say("");
@@ -366,5 +397,5 @@ async function street() {
     `Checked ${utc(at)} UTC. Open means the seller returned a signed bill. It does not guarantee delivery. Prices exclude relay fees.`;
 }
 if ($("counter").dataset.counter) street().catch(() => {
-  $("street-note").textContent = "The live list is unavailable. These are our five recorded purchases on December 25.";
+  $("street-note").textContent = "The live list is unavailable. We listed 15 shops by December 28, 2026. These are our five recorded purchases on December 25.";
 });

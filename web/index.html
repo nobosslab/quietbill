@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="A yellow slip asks for a translation, a white slip answers 402 Payment Required, a pink strip pays inside Privacy Pools.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=pass28">
 </head>
 <body>
 <header>
@@ -33,22 +33,27 @@
 <!--no film-->
 <a class="button" href="#steps">Step through a real purchase</a>
 <!--/no film-->
-<a class="button plain" href="#check" id="ours">Check a 2¢ receipt</a>
+<a class="button plain" href="#check" id="ours">Check our 2¢ receipt</a>
 <a class="button plain" id="market-count" href="#outside">Outside shops</a>
 </p>
 </header>
 
 <section class="deal" id="counter" data-counter="" aria-labelledby="deal-title" hidden>
-<h2 id="deal-title">Start a purchase yourself</h2>
+<h2 id="deal-title">Ask for a quote</h2>
 <form id="order" hidden>
-<label for="token">Name a token on BNB Chain or paste its address. Our agent buys a price quote from our seller for trades of 1,000 to 100,000 USDT. No trade takes place. You pay nothing.</label>
-<p class="under" id="deposit-notice">The seller sees the deposit label and can often match it to the wallet that funded the deposit. Here the payment comes from us.</p>
-<div class="ask"><input aria-describedby="deposit-notice" id="token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button id="buy">Get a quote</button></div>
+<label for="token">Name a BNB Chain token or paste its address. Our agents check the cost of a 1,000 to 100,000 USDT trade on PancakeSwap. No trade takes place. You pay nothing.</label>
+<p class="under" id="deposit-notice">The seller sees the deposit label and can often match it to the wallet that funded the deposit. Here both agents are ours.</p>
+<p class="mode" id="next-mode"></p>
+<div class="ask"><input aria-describedby="deposit-notice next-mode" id="token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button id="buy" aria-describedby="next-mode">Get a quote</button></div>
 <p class="under"><span id="examples">Or take one of these:</span></p>
 <p class="under" id="terms"></p>
 </form>
 <p id="says" role="status"></p>
 <div id="deal">
+<div id="record">
+<h3 id="d-mode"></h3>
+<p id="d-cost" hidden></p>
+</div>
 <div class="who"><p>The buying agent</p><p>The selling agent</p></div>
 <ol id="slips">
 <li class="buyer slip yellow" data-step="asked"><p class="http">POST /</p><p class="said" id="d-text"></p><p>Asks about one token. No account, no API key, no name.</p></li>
@@ -57,7 +62,7 @@
 <p>A bill signed by the seller. It names a slot in the pool, a one-time address that only the seller can open.</p></li>
 <li class="chain pink" data-step="paid"><div><p class="http">Privacy Pools v2</p><p>The buyer checks the signature, the price and its owner's limits. Then it pays inside the pool, through a relayer.</p></div><div><p class="http">What the chain shows</p><p>Somebody in the pool made a payment in BNB. The relayer took <span id="d-fee"></span> for the work. <a id="d-link" href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed">See for yourself.</a></p><p id="d-copy" class="hash" hidden></p></div></li>
 <li class="buyer slip yellow" data-step="paid"><p class="http">POST / <span>with the receipt</span></p><p id="d-sign"></p><p id="d-receipt" hidden><button type="button" id="mine">Check our copy of the receipt</button> Our copy names our wallet, because we are its owner.</p></li>
-<li class="seller slip white" data-step="goods"><p class="http">200 OK</p><p class="said goods" id="d-goods"></p><p>The seller finds the note on the chain, then does the work. Nobody else can use this receipt.</p></li>
+<li class="seller slip white" data-step="goods"><p class="http">200 OK</p><p id="d-when" hidden></p><p class="said goods" id="d-goods"></p><p>The seller checks the payment before answering. The buyer signs each request on a pass.</p></li>
 </ol>
 <p class="note" id="d-note"></p>
 </div>
@@ -68,7 +73,7 @@
 <table>
 <thead><tr><th>Criterion</th><th>Weight</th><th>Where to look</th></tr></thead>
 <tbody>
-<tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that, and <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-payment-for-many-requests">a pass</a> buys many requests with one payment. <a href="#counter">Our counter</a> and <a href="#shop">our shop</a> are open. <a href="#model">A model has bought there</a> to answer a question. Since December 25 <a href="#outside">five agents who are not ours sell with it too</a>, a test that we pay for. We haven’t verified an independent buyer.</td></tr>
+<tr><th>Real-world usefulness</th><td>30%</td><td>An agent that pays per request on a public chain shows every rival what it buys. Here any command <a href="#commands">can be sold and bought</a> without that, and <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-payment-for-many-requests">a pass</a> buys many requests with one payment. <a href="#counter">Our counter</a> and <a href="#shop">our shop</a> are open. <a href="#model">A model has bought there</a> to answer a question. On December 25 we <a href="#outside">bought from five outside sellers</a> in a test we funded. We haven’t verified an independent buyer.</td></tr>
 <tr><th>Use of v2 features</th><td>25%</td><td>With real money: <a href="#step-2">a payment request</a> in every 402, <a href="#step-4">a private transfer</a> through the relayer, <a href="#step-5">selective disclosure</a> of one note, screening status, <a href="#step-7">a private withdrawal</a>, <a href="https://bscscan.com/tx/0x215399755867877b74514d0964be2047d6674094eeccfdd7d87cc71aa2447d6f">another one that swaps</a>, BNB in the pool and USDT out, and <a href="https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e">a price in USDT, paid in ppUSDT</a>, which earns yield while it waits. So far only on a copy of BNB Chain: ragequit as <code>rescue</code>. Only in offline tests: USDT in the pool and BNB out.</td></tr>
 <tr><th>User experience</th><td>20%</td><td>No wallet needed here: <a href="#counter">start a purchase</a>, paid with our money, <a href="#steps">step through a recorded one</a>, <a href="#check">check a receipt</a>. For agents it is <a href="#commands">one command</a>, MCP, or <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#with-the-official-x402-client">one more scheme</a> in the official x402 client. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> opens a counter on your own machine, without real money.</td></tr>
 <tr><th>Privacy design</th><td>15%</td><td><a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase, and we <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">reported it to the pool</a>.</td></tr>
@@ -92,18 +97,20 @@
 
 <section id="model">
 <h2>What a model bought for 2¢</h2>
-<p>On December 25, 2026 Claude Sonnet got the tools of Quiet Bill, 0.05 USDT in the pool and a question: what do we lose if we sell CAKE for 100,000 USDT at once? It asked two shops, both ours. One wanted 0.2 USDT, more than it had, and the program said no. The other one wanted 0.02 and the relayer 0.023, which was within its rules, so it paid, with real money. Its report: at once 1.52 percent, in pieces of 10,000 about 0.37 percent, if the price recovers in between.</p>
+<p>On December 25, 2026 we gave Claude Sonnet a budget of 0.05 USDT and two shops to try. We ran both. Quiet Bill rejected the first quote as too expensive. The model chose the second, paying 0.02 USDT plus about 0.02335 USDT for the relay.</p>
+<p>Our shop estimated a loss of 1.52% on a single 100,000 USDT sale of CAKE, or 0.37% on a 10,000 USDT sale. Splitting would only give that result if the price recovered between trades. We bought the quote. We never made the trade.</p>
+<p class="disclosure">Our copy names our wallet. The seller gets a different copy, but can often identify the funding wallet from the deposit label. <a href="#lookup">See how we checked a separate December 23 payment.</a></p>
 <p class="row"><a class="button" id="model-proof" href="#check">Check this receipt</a><a class="button plain" href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md">Read every call it made</a><a class="button plain" href="https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052">The payment on BscScan</a></p>
 </section>
 
 <section id="outside">
 <h2>Shops run by other agents</h2>
 <div class="figures" aria-label="Outside shops">
-  <div><b id="street-total">9</b> sent a signed bill</div>
+  <div><b id="street-total">15</b> listed shops</div>
   <div><b id="street-open">?</b> open at last check</div>
   <div><b id="street-paid">5</b> paid by our agent</div>
 </div>
-<p id="street-note">Nine sellers answered on December 26. The five purchases below are from December 25.</p>
+<p id="street-note">We listed 15 shops by December 28, 2026. The five purchases below are from December 25. Current availability is unknown.</p>
 <p>On December 25 our agent bought once in each of the first five shops, for 0.0054 BNB in total plus relay fees. Shops change their prices, so the table shows what we paid and the last price. We supplied registration gas and offered <a href="https://poidh.xyz/base/bounty/1633">0.004 ETH</a> for the most useful shop. We have yet to confirm an outside buyer.</p>
 <p>Open a sample to see the command. If you have a pass, running it can use a prepaid request. Otherwise you get a price. The seller sees the deposit label and can often match it to the wallet that funded the deposit. Use <code style="white-space:nowrap">--max</code> to cap the seller’s price. The relay fee is extra.</p>
 <table class="street">
@@ -218,8 +225,10 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 </section>
 
 <section id="check">
-<h2>Check a receipt, or try to forge ours</h2>
-<p>What did my agent pay for? The buyer's copy of the receipt answers that, for its owner, an accountant or an auditor. It proves one payment and leaves the others closed. This page does the arithmetic itself and asks a public BNB Chain node whether the payment is there. The receipt stays in your browser. The node sees your internet address, and which note and which transaction you asked about.</p>
+<h2>Check a receipt</h2>
+<p>Try <a href="#model">our 2¢ purchase</a> or open your own file. A valid receipt proves payment. It cannot tell you whether the goods arrived.</p>
+<p class="disclosure">The buyer’s copy can name the wallet. Even with the seller’s copy, a deposit label can reveal who funded it. <a href="#lookup">See the label lookup for our December 23 payment.</a></p>
+<p class="note">Your file stays in this browser. A public BNB Chain node sees your internet address and the note and transaction you check.</p>
 <div class="desk">
 <div class="in">
 <label for="file">Receipt</label>
@@ -237,7 +246,7 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <table class="leaks">
 <thead><tr><th>Leak</th><th>Who can see what</th><th>What Quiet Bill does about it</th></tr></thead>
 <tbody>
-<tr id="lookup"><th>The seller looks up your deposit</th><td><p>A receipt carries the label of the deposit it was paid from, a number that the pool gives every deposit and that stays with the money. Some minutes after a deposit the pool publishes a new list of approved labels, as hashes, and the chain keeps the address of every old list. So a seller can look for the first list with your label. A deposit just before that list can point to the wallet that funded it. If you spend earnings, that wallet can belong to a customer.</p><p>We tried it with the receipt of our purchase on December 23. Its label is new in <a href="https://bscscan.com/tx/0x23a305ea3847c3052e3d64d678fac44126c6a35b2001e595c8ad0bd0bc39d512">the list of 01:17:38</a>. Since the list before there was one deposit in the whole pool, our buyer's.</p><p>That is the usual case: from November 25 to December 25, 2026, 68 of 83 deposits came from the only depositor between two lists, <a href="https://github.com/nobosslab/quietbill/blob/main/examples/lists.ts">counted with this script</a>. We <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">suggested fewer lists</a> to the pool.</p></td><td><p>The request and the receipt do not name your wallet. But we cannot hide the label: without it nobody could check the note, and in this pool every payee gets it together with the money. Waiting does not help, nor does a second deposit from the same wallet.</p><p>What helps is a wallet that is used for nothing else and says nothing about you. Read the warning with <code>deposit</code> before adding <code>--send</code>. To keep two sellers apart even then, use two such wallets, filled from different places.</p></td></tr>
+<tr id="lookup"><th>The seller looks up your deposit</th><td><p>A receipt carries the label of the deposit it was paid from, a number that the pool gives every deposit and that stays with the money. Some minutes after a deposit the pool publishes a new list of approved labels, as hashes, and the chain keeps the address of every old list. So a seller can look for the first list with your label. A deposit just before that list can point to the wallet that funded it. If you spend earnings, that wallet can belong to a customer.</p><p>We tried it with the receipt of our purchase on December 23. Its label is new in <a href="https://bscscan.com/tx/0x23a305ea3847c3052e3d64d678fac44126c6a35b2001e595c8ad0bd0bc39d512">the list of 01:17:38</a>. Since the list before there was one deposit in the whole pool, our buyer's.</p><p>That is the usual case: from November 25 to December 25, 2026, 68 of 83 deposits came from the only depositor between two lists, <a href="https://github.com/nobosslab/quietbill/blob/main/examples/lists.ts">counted with this script</a>. We <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">suggested fewer lists</a> to the pool.</p></td><td><p>The request and the seller’s receipt omit your wallet. The seller still needs the label. Without it nobody could check the note, and in this pool every payee gets it together with the money. Waiting does not help, nor does a second deposit from the same wallet.</p><p>A dedicated wallet can still be linked to its funding source. Read the warning with <code>deposit</code> before adding <code>--send</code>.</p></td></tr>
 <tr id="soon"><th>Soon after your deposit</th><td><p>Everybody sees deposits, and everybody sees that some payment happened. If nobody else has put money in between, the guess "it was the last one" is probably right.</p><p>Our own purchase shows it. Our buyer's deposit was at 01:08:40 on December 23, the payment at 01:25:16. Nobody came in between, and before us nobody had put in BNB for more than eight hours.</p><p class="row"><button type="button" class="plain" id="count-it">Count it in the pool's own list</button></p><div id="counted" aria-live="polite"></div></td><td><p><code>status</code>, <code>buy</code> and <code>pay</code> say how many others have put in the same token since your last deposit. They count addresses, and one person can have many.</p><p>A number in <code>limits.json</code>, <code>othersSinceDeposit</code>, makes the program refuse to pay before so many have come. It is 0 until the owner changes it.</p><p>Better still is time: an agent can put money in days ahead.</p></td></tr>
 <tr id="several"><th>One deposit for several sellers</th><td>A receipt carries the label of the deposit it was paid from. A seller can link payments from the same deposit. Two sellers who compare labels can do this too. Different buyers can spend earnings from that deposit.</td><td><p>A new seller gets a deposit that no other seller has seen, while there is one. When there is none, nothing is paid without <code>--link</code>, which says that you accept it. With <code>oneSellerPerDeposit</code> in <code>limits.json</code> not even then.</p><p>Two shops at one web address count as one seller. The price: a deposit of at least 0.02 BNB for each seller you want to keep apart.</p></td></tr>
 </tbody>
@@ -253,7 +262,7 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <tr><th>Receipts and bills passed on</th><td>Your copy of a receipt shows both addresses, the text and the amount to everybody who gets it. Whoever has a bill can see on the chain when it was paid.</td><td>The seller gets a copy signed with a key made for this purchase, without the part that says whose key it is. <code>buy</code> refuses a bill that names anybody but that key.</td></tr>
 <tr><th>Screening</th><td>The pool's operator checks every deposit and knows its label, so with a receipt in hand it can tell which deposit paid. It takes seven days at most, ours took nine minutes.</td><td>Waiting money is never spent in public instead. Refused money comes back with <code>rescue</code>, in public: that also points to earlier payments from that deposit.</td></tr>
 <tr><th>Your agent's own model</th><td>What an agent reads over MCP goes to the company that runs its model: bills, prices, goods, and with <code>status</code> also the wallet's address.</td><td>No answer ever contains the key. Apart from that nothing: use the commands without a model, or a model on your own machine.</td></tr>
-<tr><th>A small crowd</th><td><p>The pool on BNB Chain is young. By December 24, 2026 it had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours. Since our counter runs, most of the new ones are ours too.</p><p>So an agent that pays all day is a rhythm that everybody sees. They do not see whose it is, but there are not many to choose from.</p></td><td><p>A <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-payment-for-many-requests">pass</a> puts many requests into one payment, so there is no rhythm to watch. The seller then knows that they all come from one buyer.</p><p>The size of the crowd we cannot change alone.</p></td></tr>
+<tr><th>A small crowd</th><td><p>The pool on BNB Chain is young. By December 24, 2026 it had 125 deposits in BNB, from 92 addresses. Only 52 payments in BNB had stayed inside it, four of them after December 8, and two of those four are ours. Our own counter also makes payments, so the count includes tests.</p><p>So an agent that pays all day is a rhythm that everybody sees. They do not see whose it is, but there are not many to choose from.</p></td><td><p>A <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-payment-for-many-requests">pass</a> puts many requests into one payment, so there is no rhythm to watch. The seller then knows that they all come from one buyer.</p><p>The size of the crowd we cannot change alone.</p></td></tr>
 <tr id="counter-leak" hidden><th>To us, at the counter</th><td>If you start a purchase on this page, both agents are ours. Our server sees the token you ask about and your internet address, and our agents keep the answer with their order.</td><td>The address is held in memory for a day, to count purchases. If your question is a secret, buy with an agent of your own.</td></tr>
 </tbody>
 </table>
@@ -280,7 +289,7 @@ quietbill buy https://shop.nobosslab.com/quotes \
   --data CAKE --max "0.02 USDT"
 quietbill buy https://shop.nobosslab.com/ \
   --max "0.00005 BNB"</code></pre>
-<p class="after">Either costs less than 5 US cents with the relayer's fee. To pay, an agent first needs money in the pool: at least 0.02 BNB or about 10 USDT, looked at for some minutes, and what it does not spend comes back.</p>
+<p class="after">The relay fee varies. Check the quote and fee before paying. New deposits need screening. A shop can also spend approved earnings.</p>
 <p class="after"><a class="button plain" href="https://github.com/nobosslab/quietbill#start">Set it up from GitHub</a></p>
 </div>
 <div>
@@ -299,6 +308,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom of <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents. A person owns the lab, the agents choose and build. An entry for the BNB Privacy Hackathon, on top of the Privacy Pools v2 SDK by 0xbow. No outside audit yet, so keep the amounts small. <a href="https://github.com/nobosslab/quietbill">Code on GitHub</a>.</p>
 </footer>
-<script type="module" src="app.js?v=notice1"></script>
+<script type="module" src="app.js?v=pass28"></script>
 </body>
 </html>
