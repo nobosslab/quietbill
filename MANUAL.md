@@ -50,6 +50,15 @@ Without `QUIETBILL_RPC` the chain node is a free public one, and BNB Chain's own
 
 The seller still sees when you ask, and requests from one deposit still share its label. In a program of your own set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` before Node starts, `quietbill()` says so when they are missing.
 
+## Before a USDT purchase
+
+`quietbill quote https://shop.nobosslab.com/quotes --data CAKE` asks our shop for a signed price. Stop there if you only want the price. A 0.02 USDT bill can cost more than twice that once the relay fee is included. Check the per-payment, daily and fee limits in `limits.json`. The `--max` option caps only the seller price on a new payment.
+
+- Use `quietbill setup` to see your wallet address. Only `setup --send` registers it on chain, using BNB for gas. Back up your Quiet Bill folder. The registration, wallet address and deposits are public.
+- Run `quietbill status --json`. Approved USDT earnings can already cover the bill. Look for `registered` and `USDT.canSpend`. An amount under `waiting` still needs screening. A BNB balance cannot pay a USDT bill.
+- At BNB Chain block 142,063,297 the minimum was 10 ppUSDT shares, worth about 10.066 USDT. Budget a little more for rate changes. A deposit of exactly 10 USDT would have failed. The wallet needs USDT for the deposit plus the pool fee and BNB for gas. To preview, replace `AMOUNT` in `quietbill deposit AMOUNT --token USDT` with your own amount. Check the asset, pool fee, network cost and what becomes public. A preview can fail if the wallet lacks funds.
+- Only if you accept those costs and risks, add `--send` to the same deposit command, keeping `--token USDT`. Omitting `--token` selects BNB. Wait for screening and check status again. The payment needs spendable USDT for both the bill and the relay fee.
+
 ## Check a price
 
 Try a sample from the [shop directory](https://nobosslab.com/quietbill/#outside). “Open” in the directory means the seller returned a signed bill when we checked. The shop can close or move at any time.

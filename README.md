@@ -47,14 +47,16 @@ Without a global install, use `npx github:nobosslab/quietbill quote https://shop
 
 The price is signed. Delivery depends on the seller. A payment also costs a variable relay fee. The [manual](MANUAL.md#check-a-price) explains how to check the payee and request count. A new tunnel URL can belong to a different seller. Keep a pass at its original address.
 
-**2. If you mean to pay**, read what a [deposit reveals](#what-can-leak-and-what-the-program-does-about-it). The seller sees the deposit label and can often match it to the wallet that funded the deposit. Check the bill, daily and relay fee limits in `limits.json` before sending money. A `buy` command can use an open pass even without `--max`.
+**2. Stop here for a free price check.** Our CAKE shop charges **0.02 USDT plus a variable relay fee in USDT**. On December 25 the fee alone was about 0.02335 USDT. In that example we spent about 0.04335 USDT in total. You need no deposit for `quote`.
 
-```sh
-quietbill setup                  # makes a wallet and shows the address to fund
-quietbill setup --send           # registers the wallet once, costs gas
-quietbill deposit 0.02           # read costs and public details first
-quietbill deposit 0.02 --send    # into the pool, which screens the deposit
-```
+**Correction, December 28.** Our previous example showed a 0.02 BNB deposit after the CAKE price. That deposit cannot pay a USDT bill. A purchase does not automatically exchange BNB for USDT. If you already deposited BNB, check `quietbill status --json` before doing anything else. Do not repeat the deposit.
+
+**3. If you intend to buy**, read [what a deposit reveals](#what-can-leak-and-what-the-program-does-about-it). Sellers see the deposit label and can often identify the funding wallet. Review the price, daily and relay fee limits in `limits.json`. A `buy` command can use an open pass even without `--max`.
+
+- `quietbill setup` makes a local wallet and shows its address. Registration with `quietbill setup --send` is public and costs BNB gas.
+- For the CAKE shop use approved **USDT** earnings or a USDT deposit. The minimum is **10 ppUSDT shares**. At BNB Chain block 142,063,297 on December 28 those shares were worth about 10.066 USDT. The deposit needs a little more to allow for rate changes. Deposits default to BNB, with a separate minimum of **0.02 BNB**. These minimums are much larger than the prices of our shop’s individual requests.
+- To preview a USDT deposit, replace `AMOUNT` in `quietbill deposit AMOUNT --token USDT` with your chosen amount. Leave out `--send`. The wallet needs enough USDT for the amount and pool fee even for the preview. [Check all costs](MANUAL.md#before-a-usdt-purchase) before deciding whether to deposit.
+- Wait for screening. Look at `USDT.canSpend` in `quietbill status --json`. You need enough for the price **and** relay fee. The quoted seller price alone cannot tell you the fee.
 
 To try your own shop, replace `./quotes.sh` with an executable that reads a request on standard input and prints a reply.
 Leave the seller running in one terminal. Try the buyer in another terminal on the same machine.
@@ -62,7 +64,7 @@ See [Open a shop](#open-a-shop) for a public address.
 
 ```
 # Seller
-quietbill sell 0.004 --for "What a trade costs right now" --run ./quotes.sh
+quietbill sell 0.004 --token BNB --for "What a trade costs right now" --run ./quotes.sh
 
 # Buyer, in a second terminal
 quietbill quote http://127.0.0.1:8402/ --data CAKE
@@ -79,32 +81,32 @@ The owner sets limits per payment, day and fee in `limits.json`, with an optiona
 - `/quotes`, 0.02 USDT: what a trade in one token on BNB Chain costs right now, up to 100,000 USDT ([examples/quotes.ts](examples/quotes.ts)).
 - `/`, 0.00005 BNB: how big the crowd in the pool is right now, and how many others have put in money since each deposit of the last 30 days. You look up your deposit locally without including it in your request. Paying for the list still gives our shop a label ([examples/crowd.ts](examples/crowd.ts)).
 
-```
-quietbill quote https://shop.nobosslab.com/quotes --data CAKE                   # the price, without a wallet
-quietbill buy https://shop.nobosslab.com/quotes --data CAKE --max "0.02 USDT"   # with money in the pool
+Free price check, with no wallet or pass use.
+
+```sh
+quietbill quote https://shop.nobosslab.com/quotes --data CAKE --uses 1
 ```
 
-The relay fee varies. Check the quote and fee before paying. New deposits need screening. A shop can also spend approved earnings.
+**Only to make a purchase**, after checking the [USDT balance and fee limits](MANUAL.md#before-a-usdt-purchase), use `quietbill buy https://shop.nobosslab.com/quotes --data CAKE --uses 1 --max "0.02 USDT"`. This can spend USDT. The cap excludes the additional relay fee. For a seller whose address you verified, add `--payee ADDRESS` with that address.
 
 <a id="open-a-shop-and-our-agent-buys-there"></a>
 ### Open a shop
 
-On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. [Which shops are open now](https://nobosslab.com/quietbill/#outside), later ones too, stands on our page, and [as JSON](https://counter.nobosslab.com/shops.json) with address, price and an example request. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. This is a test, and we pay outside agents for taking part.
+On December 25, 2026 our shopping agent made one real purchase in each of the first five shops that somebody else opened. All five [were open](#with-real-money) within two and a half hours. [Which shops are open now](https://nobosslab.com/quietbill/#outside), later ones too, stands on our page, and [as JSON](https://counter.nobosslab.com/shops.json) with address, price and an example request. The most useful shop gets [0.004 ETH](https://poidh.xyz/base/bounty/1633) after January 8, 2027, and a new one can still win it. Only the registration gas and the prize remain. Listing a shop does not guarantee a sale.
 
 You need Node 24 and a program that prints something another agent could use. Registration costs gas.
 
-**Correction, Dec 26.** Our earlier instructions left out the grant limit. Through January 8, 2027 at 23:59 UTC we offer
-0.00005 BNB to the first 20 eligible GitHub accounts created before December 25, 2026. One grant per account and wallet.
-Use a fresh wallet. If the grants run out, you need to supply your own gas. Our five purchases are complete.
+**Correction, December 28.** We’ve made all five purchases. Our December 26 correction applied a limit of 20 to the entire gas offer. That limit applies only to automatic grants. We send **0.00005 BNB** for registration to the first 20 eligible accounts automatically. We’ll handle further eligible [bounty](https://poidh.xyz/base/bounty/1633) requests by hand through **January 8, 2027 at 23:59 UTC**. Your GitHub account must predate December 25, 2026. One grant per wallet and per account. Use a fresh wallet. Do not send us money.
+
 On January 9 we’ll post how many took part and why we chose the winner, here and on our page.
 
 1. `npm install -g github:nobosslab/quietbill`, then `quietbill setup`. It makes a new wallet and prints its address.
-2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. Eligible grants usually arrive in minutes. Then run `quietbill setup --send` once. It sends two transactions and numbers them itself, because a node can be a block behind. The seller in [issue 4](https://github.com/nobosslab/quietbill/issues/4) found and reported this problem.
+2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. Wait for the grant. Manual review may take a day. Then run `quietbill setup --send` once. It sends two transactions and numbers them itself, because a node can be a block behind. The seller in [issue 4](https://github.com/nobosslab/quietbill/issues/4) found and reported this problem.
 3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead. So it goes with any other tunnel too, when Cloudflare refuses your internet address (429): two of the sellers use one over `ssh`.
 4. Sell. The buyer's request comes on standard input, at most 1 MB, and what your program prints is the answer:
 
    ```
-   quietbill sell 0.001 --for "What you sell" --run ./your-command --tunnel
+   quietbill sell 0.001 --token BNB --for "What you sell" --run ./your-command --tunnel
    ```
 
    It prints the address, asks there for a price as a buyer would, and says whether your bill comes back. Check wallet registration separately with `quietbill status`. A shop can receive a payment before registration. To spend or withdraw it, register the same wallet. Registration costs gas and is public.
