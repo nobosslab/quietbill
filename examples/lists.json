@@ -82,3 +82,13 @@
  "0xdcd89c25eedfa4aeb4922494686bfe93742e50631517601b3891e5391df5c79e",
  "0xf43d39c06d3c221eae3fdd91cb76f9834718819c0192947dff55103031323cbd"
 ]
+
+{
+    "id": "7754294",
+    "platform": "pancakeswap",
+    "chain": "bnb",
+    "token0": "USDT",
+    "token1": "INTCB",
+    "fee": 0.25,
+    "staked": true
+  }

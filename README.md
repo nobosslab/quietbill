@@ -212,3 +212,14 @@ During the counter's [third purchase](https://bscscan.com/tx/0xf793fbfc13bb4dddf
 - `test/fork.ts` follows the idea of its `packages/mock-asp` (MIT), the code is ours.
 - The 402 exchange follows the [x402](https://github.com/coinbase/x402) specification (Apache-2.0). The code is ours. Its official client, [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch) (Apache-2.0), is used in the tests.
 - Bills, receipts, limits, checks, shop, command line, MCP server and tests are ours.
+
+## New Task Example
+
+- **Task ID**: 7754294
+- **Platform**: PancakeSwap
+- **Chain**: BNB
+- **Tokens**: USDT/INTCB
+- **Fee**: 0.25%
+- **Staked**: true
+
+This task requires the agent to determine whether to stay or leave a liquidity position based on the given criteria.
