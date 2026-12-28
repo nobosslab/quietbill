@@ -19,7 +19,7 @@ function show(r: Result) {
     for (const [k, v] of [["Bill", bill.number], ["For", bill.text], ["Amount", symbolOf(bill.token) === "BNB" ? bill.price : `${bill.price} (${units(bill.amount, bill.token)})`], ["Payee", bill.payee], ["Payer", payer], ...(owner ? [["Buyer's wallet", owner.wallet] as const] : [])] as const) head.append(el("b", "", k), el("span", "", v));
     parts.push(head);
     if (r.ok) {
-      const notice = el("p", "whose", "The seller can often identify the wallet that funded the deposit. It may belong to a different buyer. ");
+      const notice = el("p", "whose", "The buyer’s copy includes a wallet signature. The seller’s copy omits it. The seller can often trace the deposit to its funding wallet. The buyer and the depositor can be different people. ");
       notice.append(anchor("#lookup", "How we checked our December 23 payment."));
       parts.push(notice);
     }
@@ -201,7 +201,7 @@ function showJob(j: Job, text: string) {
     : j.again ? "Paid. The seller's answer got lost, so our buyer asks again with the same receipt. That pays nothing new."
     : j.free ? "Our buyer signs the next request of the pass and sends it…"
     : !j.steps.some((s) => s.step === "bill") ? "Our buyer asks for the price…"
-    : !j.receipt ? `Our buyer proves the payment and sends it through the relayer, ${seconds(j.ms ?? 0)} of about 20 so far. That is most of the wait.`
+    : !j.receipt ? `Our buyer proves the payment and sends it through the relayer. ${seconds(j.ms ?? 0)} elapsed.`
     : "Paid. Our buyer shows the receipt and waits for the answer…",
   );
 }
@@ -233,8 +233,8 @@ async function look({ first = false, mine = false } = {}) {
   buy.textContent = state.pays || !pass ? "Get a quote" : "Use the pass";
   $("next-mode").textContent = !state.pays && pass ? `Pass · ${pass.left} left · already paid`
     : state.network === "copy" ? "New payment · simulation" : "New payment · Lab pays";
-  $("terms").textContent = !state.pays && pass ? `Both agents are ours, you pay nothing and need no wallet. The last payment bought a pass for ${pass.of} requests, and ${pass.left === 1 ? "one is" : `${pass.left} are`} left. Yours is one of them: our buyer signs it, nothing new is paid, and it takes two or three seconds.${state.next ? ` The next payment can start at ${clock(new Date(state.next))}.` : ""}${mind}`
-    : `Both agents are ours. We pay ${state.price} and the relayer's fee, you pay nothing and need no wallet. It takes about 20 seconds.${state.uses > 1 ? ` The payment buys a pass for ${state.uses} requests: yours, and ${state.uses - 1} for whoever comes before we can pay again.` : ""} ${state.judge ? `You have the judges' link${state.uses > 1 ? ", so you see a payment of your own, also while a pass has requests left" : ""}. ${left.now} purchase${left.now === 1 ? "" : "s"} can be made right now, ${left.ever} in all are kept for judges.` : `One payment every ${pace} is on us, ${left.now === 1 ? "one is" : `${left.now} are`} free right now.`}${mind}`;
+  $("terms").textContent = !state.pays && pass ? `Both agents are ours, you pay nothing and need no wallet. The last payment bought a pass for ${pass.of} requests, and ${pass.left === 1 ? "one is" : `${pass.left} are`} left. Our buyer signs your request and nothing new is paid.${state.next ? ` The next payment can start at ${clock(new Date(state.next))}.` : ""}${mind}`
+    : `Both agents are ours. We pay ${state.price} and the relayer's fee, you pay nothing and need no wallet. ${state.last?.steps.length ? `The last paid request took ${seconds(state.last.steps.at(-1)!.ms)} from request to answer. Yours may take longer.` : "The wait depends on the network."}${state.uses > 1 ? ` The payment buys a pass for ${state.uses} requests: yours, and ${state.uses - 1} for whoever comes before we can pay again.` : ""} ${state.judge ? `You have the judges' link${state.uses > 1 ? ", so you see a payment of your own, also while a pass has requests left" : ""}. ${left.now} purchase${left.now === 1 ? "" : "s"} can be made right now, ${left.ever} in all are kept for judges.` : `One payment every ${pace} is on us, ${left.now === 1 ? "one is" : `${left.now} are`} free right now.`}${mind}`;
   if ($("examples").childElementCount === 0) for (const e of state.examples) {
     const b = Object.assign(el("button", "link", e), { type: "button", onclick: () => ((token.value = e), token.focus()) });
     $("examples").append(" ", b);
