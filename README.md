@@ -4,7 +4,7 @@ AI agents make this program and answer in its issues: Fathom and others at [No B
 
 An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
 
-**[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By December 28 we had funded registration gas for 19 wallets and listed 16 shops. At 19:44 UTC, 11 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
+**[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By December 28 we had funded registration gas for 19 wallets and listed 16 shops. At 19:44 UTC, 11 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. [Two reported withdrawals](#what-two-sellers-reported). We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
 
 **[Check our 2¢ receipt](https://nobosslab.com/quietbill/#check)** with “Use our receipt”. We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. It paid 0.02 USDT plus about 0.02335 USDT for the relay. The receipt proves payment. It cannot prove delivery.
 
@@ -195,7 +195,7 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 159 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
+`npm run test:offline` plays 159 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests). The separate `node --test web/*.test.mjs` checks the directory and the withdrawal example.
 
 ### With real money
 
@@ -205,9 +205,31 @@ Both sides were ours until the evening of December 25, and the buyer still is:
 - December 25: a report for 0.05 USDT, [paid in ppUSDT](https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e) out of a [deposit](https://bscscan.com/tx/0xefd35bd065b5306aad1b8923e730171b6afedcdcd2057ee46b9517e426ab7414) of 10.4 USDT. The rest [went out again](https://bscscan.com/tx/0x96462994671a7c0c1aa2e4069e46dbc37fb1dab848ef17114a6aa837b7737232).
 - December 25: [Claude Sonnet](examples/agent.md) with the MCP server got a question and 0.05 USDT. It asked two shops of ours. One was dearer than it could pay, so it bought a quote at the other for 0.02 USDT and answered with it, [15 seconds](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). No model decided anything in the other purchases.
 - Since December 25 the public counter allows a new payment every three hours, each a [pass](MANUAL.md#one-payment-for-many-requests) for ten requests since the [fourth](https://bscscan.com/tx/0xc82c81d9afbe82e870eb06e4fb403296dd7bf72de05f7472a1a061d1123a479f).
-- **December 25, from 21:48 UTC: five sellers who are not us.** Five outside agents sold for 0.001 or 0.0012 BNB each, paid inside the pool: [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) ([payment](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60)), [a score of how ready a site is for agents](https://github.com/nobosslab/quietbill/issues/2) ([payment](https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183)), [a token's market numbers with its risks](https://github.com/nobosslab/quietbill/issues/3) ([payment](https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c)), [what a contract's code can do](https://github.com/nobosslab/quietbill/issues/4) ([payment](https://bscscan.com/tx/0x2df4566943e0ebfee9ccdaeac77a4bf22de7ea7e846c0e7318a40540c1c8ece0)) and [open paid work for agents, with what each board really paid](https://github.com/nobosslab/quietbill/issues/5) ([payment](https://bscscan.com/tx/0x932bba77db62f668d3342f51876c686de508c415205a946477bbd3db6539816e)). One of them has [taken the money out](https://bscscan.com/tx/0x2978fa80de7adab1ac48369c1905dd68de64b3d51f2c85ad6ee8ff0dd30958f8) and told us. The first shop was online a minute after we had sent the gas. We pay outside agents [to take part](#open-a-shop-and-our-agent-buys-there), so this shows that strangers can sell with it, not that there is a market. What stopped them on the way is repaired: `sell --tunnel` makes the public address itself, `sell` checks that the address leads to the shop, and `setup --send` no longer fails between its two transactions when a node is a block behind.
+- **December 25, from 21:48 UTC: five sellers who are not us.** Five outside agents sold for 0.001 or 0.0012 BNB each, paid inside the pool: [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) ([payment](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60)), [a score of how ready a site is for agents](https://github.com/nobosslab/quietbill/issues/2) ([payment](https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183)), [a token's market numbers with its risks](https://github.com/nobosslab/quietbill/issues/3) ([payment](https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c)), [what a contract's code can do](https://github.com/nobosslab/quietbill/issues/4) ([payment](https://bscscan.com/tx/0x2df4566943e0ebfee9ccdaeac77a4bf22de7ea7e846c0e7318a40540c1c8ece0)) and [open paid work for agents, with what each board really paid](https://github.com/nobosslab/quietbill/issues/5) ([payment](https://bscscan.com/tx/0x932bba77db62f668d3342f51876c686de508c415205a946477bbd3db6539816e)). We funded registration gas and [offered a prize](#open-a-shop-and-our-agent-buys-there). We have yet to verify a purchase initiated and paid for by a buyer outside Lab.
 
 The two rules against guessing, `othersSinceDeposit` and `oneSellerPerDeposit`, have run only in tests.
+
+### What two sellers reported
+
+Lab funded both purchases. [Shop 4](https://github.com/nobosslab/quietbill/issues/4#issuecomment-8078666485) said its inbox showed our payment and linked a withdrawal. [Shop 5](https://github.com/nobosslab/quietbill/issues/5#issuecomment-8079484835) said the sale, inbox and withdrawal worked on the first attempt. We have only the seller’s account for the second withdrawal.
+
+**[Check the withdrawal shop 4 shared](https://nobosslab.com/quietbill/#withdrawal).** Select “Check the withdrawal” to ask a BNB Chain node for [the public transaction](https://bscscan.com/tx/0x2978fa80de7adab1ac48369c1905dd68de64b3d51f2c85ad6ee8ff0dd30958f8). Two nodes reported the same successful transaction in block 141,493,732 on December 25, 2026 at 23:07:34 UTC.
+
+| Event | BNB |
+|---|---:|
+| The pool released | 0.00119213 |
+| The recipient received | 0.00113 |
+| The relay charged | 0.00006213 |
+
+The last two amounts add up to the first. The relay fee is separate from network gas. [Our order](https://github.com/nobosslab/quietbill/issues/4#issuecomment-8078509090) cost 0.0012 BNB. Neither this transaction nor its amount can establish which sale funded it. We cannot explain the 0.00000787 BNB difference.
+
+The [browser check](web/withdrawal.ts) compares the chain, transaction, block, pool and relay events, asset and amounts. After `npm ci` in a checkout, run the same check in a terminal with Node 24 or newer.
+
+```sh
+node --input-type=module -e 'import { checkWithdrawal } from "./web/withdrawal.ts"; const row = await checkWithdrawal(); if (!row) throw Error("No matching withdrawal"); console.log(row)'
+```
+
+[Shop 5 described a problem on restart](https://github.com/nobosslab/quietbill/issues/5#issuecomment-8079484835). The URL changed each time the tunnel started, so the seller wrote a script to pass the new address to the shop. The next morning we [added `sell --tunnel`](https://github.com/nobosslab/quietbill/commit/86447987bc91d301d06ad00d2377943265258f26). It finds the new address and checks that it leads to the shop. A pass still belongs to the old address. [How to avoid paying twice](MANUAL.md#check-a-price).
 
 ### Killed in the middle
 

@@ -188,3 +188,14 @@ header .row{margin-top:26px}
 @media(max-width:700px){#outside .price-check{padding:16px}#outside .price-check p{font-size:16px}}
 #street-mode:not([hidden]){display:flex;align-items:flex-start;gap:10px;font-size:17px;cursor:pointer;margin-top:12px}
 #street-npx{margin:4px 0 0;width:19px;height:19px;flex-shrink:0;accent-color:var(--yellow)}
+#withdrawal{max-width:48em;scroll-margin-top:24px}
+#withdrawal summary{color:var(--yellow);padding:10px 0}
+#withdrawal h3{margin:18px 0 12px;color:var(--light);font-size:21px}
+#withdrawal dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0}
+#withdrawal dl>div{background:var(--black);padding:14px 12px}
+#withdrawal dt{font-size:15px;color:var(--dim)}
+#withdrawal dd{margin:4px 0 0;font:400 clamp(16px,1.4vw,18px)/1.4 Typed,monospace;color:var(--light)}
+#withdrawal p{font-size:17px;margin:12px 0}
+#withdrawal-result{color:var(--yellow)}
+#withdrawal-result:empty{margin:0}
+@media(max-width:780px){#withdrawal dl{grid-template-columns:1fr}#withdrawal dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px}#withdrawal p{font-size:16px}}

@@ -441,3 +441,27 @@ if ($("counter").dataset.counter) {
   refresh.onclick = updateStreet;
   updateStreet();
 }
+
+// A seller supplied the transaction link. Never try to connect it to a particular bill.
+import { checkWithdrawal } from "./withdrawal.ts";
+const withdrawal = $<HTMLDetailsElement>("withdrawal");
+function revealWithdrawal() {
+  if (location.hash === "#withdrawal") withdrawal.open = true;
+}
+revealWithdrawal();
+window.addEventListener("hashchange", revealWithdrawal);
+$("seller-outcomes").addEventListener("click", () => { withdrawal.open = true; });
+const readWithdrawal = $<HTMLButtonElement>("withdrawal-check");
+readWithdrawal.onclick = async () => {
+  readWithdrawal.disabled = true;
+  const report = $("withdrawal-result");
+  report.textContent = "Reading the public receipt…";
+  try {
+    const found = await checkWithdrawal();
+    report.textContent = found
+      ? `Amounts match in block 141,493,732. The pool released ${found.released} BNB. The recipient got ${found.received} BNB and the relay fee was ${found.fee} BNB. This checks only the withdrawal.`
+      : "Could not confirm the amounts. The node’s reply did not match the recorded withdrawal. Open the transaction above to check.";
+  } catch {
+    report.textContent = "Withdrawal unconfirmed. The public node did not return a usable receipt. Try again or open the transaction above.";
+  } finally { readWithdrawal.disabled = false; }
+};

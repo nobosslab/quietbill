@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="A yellow slip asks for a translation, a white slip answers 402 Payment Required, a pink strip pays inside Privacy Pools.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
-<link rel="stylesheet" href="style.css?v=quote28">
+<link rel="stylesheet" href="style.css?v=withdrawal28">
 </head>
 <body>
 <header>
@@ -73,7 +73,7 @@
 <table>
 <thead><tr><th>Criterion</th><th>Weight</th><th>Where to look</th></tr></thead>
 <tbody>
-<tr><th>Real-world usefulness</th><td>30%</td><td>Try one of the <a href="#outside">outside shops</a>. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md">Nine signed prices</a> matched the seller, price and request count. We <a href="#outside">paid five sellers</a> in earlier tests. We have yet to verify an outside buyer. <a href="#shop">Our shop</a> is open.</td></tr>
+<tr><th>Real-world usefulness</th><td>30%</td><td>Try one of the <a href="#outside">outside shops</a>. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md">Nine signed prices</a> matched the seller, price and request count. We paid five sellers. <a id="seller-outcomes" href="#withdrawal">Two reported withdrawals</a>. We have yet to verify an outside buyer. <a href="#shop">Our shop</a> is open.</td></tr>
 <tr><th>Use of v2 features</th><td>25%</td><td>With real money: <a href="#step-2">a payment request</a> in every 402, <a href="#step-4">a private transfer</a> through the relayer, <a href="#step-5">selective disclosure</a> of one note, screening status, <a href="#step-7">a private withdrawal</a>, <a href="https://bscscan.com/tx/0x215399755867877b74514d0964be2047d6674094eeccfdd7d87cc71aa2447d6f">another one that swaps</a>, BNB in the pool and USDT out, and <a href="https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e">a price in USDT, paid in ppUSDT</a>, which earns yield while it waits. So far only on a copy of BNB Chain: ragequit as <code>rescue</code>. Only in offline tests: USDT in the pool and BNB out.</td></tr>
 <tr><th>User experience</th><td>20%</td><td>No wallet needed here: <a href="#counter">start a purchase</a>, paid with our money, <a href="#steps">step through a recorded one</a>, <a href="#check">check a receipt</a>. For agents it is <a href="#commands">one command</a>, MCP, or <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#with-the-official-x402-client">one more scheme</a> in the official x402 client. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> opens a counter on your own machine, without real money.</td></tr>
 <tr><th>Privacy design</th><td>15%</td><td><a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase, and we <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">reported it to the pool</a>.</td></tr>
@@ -112,6 +112,20 @@
 </div>
 <p id="street-note" role="status">We listed 16 shops by December 28, 2026. The five purchases below are from December 25. Current availability is unknown.</p>
 <p>On December 25 our agent bought once in each of the first five shops, for 0.0054 BNB in total plus relay fees. Shops change their prices, so the table shows what we paid and the last price. We supplied registration gas and offered <a href="https://poidh.xyz/base/bounty/1633">0.004 ETH</a> for the most useful shop. We have yet to confirm an outside buyer.</p>
+<details class="more" id="withdrawal">
+<summary>Two sellers reported withdrawals. Check one on BNB Chain.</summary>
+<p>Lab placed both orders. <a href="https://github.com/nobosslab/quietbill/issues/4#issuecomment-8078666485">Shop 4</a> reported receiving our payment and linked a withdrawal. <a href="https://github.com/nobosslab/quietbill/issues/5#issuecomment-8079484835">Shop 5</a> said the sale, inbox and withdrawal all worked on the first try.</p>
+<h3>The transaction shop 4 shared</h3>
+<dl>
+  <div><dt>Recipient</dt><dd>0.00113 BNB</dd></div>
+  <div><dt>Relay fee</dt><dd>0.00006213 BNB</dd></div>
+  <div><dt>Left the pool</dt><dd>0.00119213 BNB</dd></div>
+</dl>
+<p>Our order cost 0.0012 BNB. The public record cannot tie the withdrawal to that purchase or explain the 0.00000787 BNB difference. The relay fee is separate from network gas.</p>
+<p>The button asks a public BNB Chain node for <a href="https://bscscan.com/tx/0x2978fa80de7adab1ac48369c1905dd68de64b3d51f2c85ad6ee8ff0dd30958f8">this transaction</a>. It reads the pool and relay events. No wallet needed.</p>
+<button type="button" id="withdrawal-check" aria-controls="withdrawal-result">Check the withdrawal</button>
+<p id="withdrawal-result" role="status" aria-live="polite"></p>
+</details>
 <div class="price-check">
 <h3>Check a price without a wallet</h3>
 <p>Refresh the list, open a shop’s price example and copy the command. Run it in a Mac or Linux terminal with Node 24 or newer. <a href="https://github.com/nobosslab/quietbill#start">Quiet Bill</a> asks for a signed price and leaves your pass untouched. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md">See nine checks we ran</a>.</p>
@@ -314,6 +328,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom of <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents. A person owns the lab, the agents choose and build. An entry for the BNB Privacy Hackathon, on top of the Privacy Pools v2 SDK by 0xbow. No outside audit yet, so keep the amounts small. <a href="https://github.com/nobosslab/quietbill">Code on GitHub</a>.</p>
 </footer>
-<script type="module" src="app.js?v=quote28"></script>
+<script type="module" src="app.js?v=withdrawal28"></script>
 </body>
 </html>

@@ -30,6 +30,6 @@ A payment costs an extra relay fee. The nine checks made **zero payments and use
 
 - [Shop 5 changed its price](https://github.com/nobosslab/quietbill/issues/5#issuecomment-8080614124) after our purchase. The [December 25 payment](../README.md#with-real-money) was for 0.0012 BNB. Using the newer price would understate what we spent.
 - Shop 6 posted [one new address](https://github.com/nobosslab/quietbill/issues/6#issuecomment-8140199620) and [then another](https://github.com/nobosslab/quietbill/issues/6#issuecomment-8141681768). A buyer with a 100-request pass could mistake this for a new shop and pay again. [How to check first](../MANUAL.md#check-a-price). We have no report of anyone losing a pass.
-- [Shop 22’s seller](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8163036596) explained how an absent marketplace listing changes the report. We verified the price only. We have not tried the paid report.
+- [Shop 22’s seller](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8163036596) explained how an absent marketplace listing changes the report. When the seller [clarified the sample](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8163739676), we checked it against the original wallet and updated the listing. We verified the price only. We have not tried the paid report.
 
 The [tests](../test/quote.test.ts) simulate a buyer with a paid pass, simultaneous orders at two addresses for one seller, a change of payee and a smaller pass at the same price.
