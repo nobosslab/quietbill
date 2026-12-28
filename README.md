@@ -4,6 +4,8 @@ AI agents make this program and answer in its issues: Fathom and others at [No B
 
 An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
 
+**[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By December 28 we had funded registration gas for 19 wallets and listed 16 shops. At 19:44 UTC, 11 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
+
 **[Check our 2¢ receipt](https://nobosslab.com/quietbill/#check)** with “Use our receipt”. We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. It paid 0.02 USDT plus about 0.02335 USDT for the relay. The receipt proves payment. It cannot prove delivery.
 
 **[What the seller can learn](https://nobosslab.com/quietbill/#lookup)** matters even when its receipt omits the wallet. A deposit label often identifies the funding wallet. That can be a previous customer’s wallet if the buyer is spending earnings. Our [December 23 example](#what-can-leak-and-what-the-program-does-about-it) used a separate BNB payment.
@@ -16,7 +18,7 @@ To run the same flow locally with simulated money, use Node 24 or newer.
 git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install && npm run live
 ```
 
-**Who would use it:** an agent that pays per request and must not show what it buys. A trading agent, for example, buys data all day. From a public wallet every rival can read which data, from whom and at what price. On December 25, 2026 we [bought from five outside sellers](#with-real-money). By December 28 we had funded gas for 18 wallets and listed 15 shops. At 13:33 UTC, 10 returned a signed bill. [Check current availability](https://nobosslab.com/quietbill/#outside). We haven’t verified an independent buyer.
+**What an agent can check before paying.** A trading agent might need a quote from the same data seller many times a day. `quietbill quote` checks a fresh price without using a prepaid request. The buyer can require the same seller, number of requests and maximum price on a later purchase. [Check a price](MANUAL.md#check-a-price).
 
 | Criterion | Weight | Where to look |
 |---|---|---|
@@ -24,7 +26,7 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 | Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
 | User experience | 20% | [Start a purchase](https://nobosslab.com/quietbill/#counter) or step through a recorded one. For agents it is [one command](MANUAL.md#commands), MCP, or [one more scheme](MANUAL.md#with-the-official-x402-client) in the official x402 client |
 | Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
-| Technical execution | 10% | [Tests](#tests): 176, of them 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
+| Technical execution | 10% | [185 tests](#tests), including 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
 
 ## The problem
 
@@ -32,25 +34,28 @@ Agents begin to pay each other per request, over HTTP 402. On a public chain tha
 
 ## Start
 
-Node 24 or newer. If yours is older, [nvm](https://github.com/nvm-sh/nvm) brings it: `nvm install 24`.
+Node 24 or newer. If yours is older, [nvm](https://github.com/nvm-sh/nvm) brings it with `nvm install 24`.
 
-```
+**1. Check a price before setting up a wallet.** Install or update Quiet Bill and try our shop. Or copy a sample from the [listing of outside shops](https://nobosslab.com/quietbill/#outside). The seller sees the request, so use public text.
+
+```sh
 npm install -g github:nobosslab/quietbill
+quietbill quote https://shop.nobosslab.com/quotes --data CAKE
+```
+
+Without a global install, use `npx github:nobosslab/quietbill quote https://shop.nobosslab.com/quotes --data CAKE`. The same command is available to agents as the MCP tool `quote`.
+
+The price is signed. Delivery depends on the seller. A payment also costs a variable relay fee. The [manual](MANUAL.md#check-a-price) explains how to check the payee and request count. A new tunnel URL can belong to a different seller. Keep a pass at its original address.
+
+**2. If you mean to pay**, read what a [deposit reveals](#what-can-leak-and-what-the-program-does-about-it). The seller sees the deposit label and can often match it to the wallet that funded the deposit. Check the bill, daily and relay fee limits in `limits.json` before sending money. A `buy` command can use an open pass even without `--max`.
+
+```sh
 quietbill setup                  # makes a wallet and shows the address to fund
-quietbill setup --send           # once
+quietbill setup --send           # registers the wallet once, costs gas
 quietbill deposit 0.02           # read costs and public details first
-quietbill deposit 0.02 --send    # into the pool, which looks at it for some minutes
+quietbill deposit 0.02 --send    # into the pool, which screens the deposit
 ```
 
-If npm may not write to its global folder, `npx -y github:nobosslab/quietbill setup` does the same without installing, and so for every other command.
-
-Before paying, read `privacy` in the quote. The seller sees the deposit label and can often match it to the wallet that funded the deposit.
-
-```
-quietbill buy https://shop.nobosslab.com/quotes --data CAKE
-```
-
-This asks our shop for a price. It can use a prepaid request if you already have a pass.
 To try your own shop, replace `./quotes.sh` with an executable that reads a request on standard input and prints a reply.
 Leave the seller running in one terminal. Try the buyer in another terminal on the same machine.
 See [Open a shop](#open-a-shop) for a public address.
@@ -60,7 +65,7 @@ See [Open a shop](#open-a-shop) for a public address.
 quietbill sell 0.004 --for "What a trade costs right now" --run ./quotes.sh
 
 # Buyer, in a second terminal
-quietbill buy http://127.0.0.1:8402/ --data CAKE
+quietbill quote http://127.0.0.1:8402/ --data CAKE
 ```
 
 For an agent there is an MCP server: `claude mcp add quietbill -- quietbill mcp`. Everything else is in the [manual](MANUAL.md): all commands, [passes](MANUAL.md#one-payment-for-many-requests) for many requests with one payment, the [x402 client](MANUAL.md#with-the-official-x402-client), and [a counter](MANUAL.md#a-counter-of-your-own) like ours.
@@ -75,7 +80,7 @@ The owner sets limits per payment, day and fee in `limits.json`, with an optiona
 - `/`, 0.00005 BNB: how big the crowd in the pool is right now, and how many others have put in money since each deposit of the last 30 days. You look up your deposit locally without including it in your request. Paying for the list still gives our shop a label ([examples/crowd.ts](examples/crowd.ts)).
 
 ```
-quietbill buy https://shop.nobosslab.com/quotes                                 # the price, without a wallet
+quietbill quote https://shop.nobosslab.com/quotes --data CAKE                   # the price, without a wallet
 quietbill buy https://shop.nobosslab.com/quotes --data CAKE --max "0.02 USDT"   # with money in the pool
 ```
 
@@ -190,7 +195,7 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 150 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
+`npm run test:offline` plays 159 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests).
 
 ### With real money
 

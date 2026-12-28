@@ -287,3 +287,14 @@ test("a folder from before goes on, and a new one shows the two rules, switched 
   assert.deepEqual(((await core.status()) as any).rules, { othersSinceDeposit: 0, oneSellerPerDeposit: false });
   assert.ok(existsSync(join(home, "limits.json")));
 });
+
+test("MCP distinguishes a new signed quote from a purchase and keeps the payee", async () => {
+  const url = await changing(0), max = "0.004 BNB";
+  const [quoted, invalid] = await mcp(["quote",{url,uses:1}],["quote",{url,max}]);
+  const q = quoted.structuredContent;
+  assert(q.signed && !q.paid && !q.passUsed && invalid.isError);
+  const [changed,bad] = await mcp(["buy",{url,max,payee:q.payee,uses:1}],["buy",{url,max,uses:"1"}]);
+  assert(changed.isError && bad.isError);
+  assert.match(changed.content[0].text,/bill names/);
+  assert.equal(w.txs.size,0);
+});

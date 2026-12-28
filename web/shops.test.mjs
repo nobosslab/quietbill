@@ -31,6 +31,21 @@ test("render ordinary HTTPS addresses and sample text only", () => {
 });
 test("offer includes the complete command and keeps the request a single argument", () => {
   const cmd = command({ url: "https://seller.example/ask", ask: "today's events" });
-  assert.equal(cmd, "quietbill buy 'https://seller.example/ask' --data 'today'\\''s events'");
-  assert.equal(command({ url: shop.url, ask: '{"day":1}' }), "quietbill buy 'https://seller.example/ask' --data '{\"day\":1}'");
+  assert.equal(cmd, "quietbill quote 'https://seller.example/ask' --data 'today'\\''s events' --uses 1");
+  assert.equal(command({ url: shop.url, ask: '{"day":1}' }), "quietbill quote 'https://seller.example/ask' --data '{\"day\":1}' --uses 1");
+});
+
+test("carry the public payee and size of the pass into a quote, never a purchase", () => {
+  const payee = "0x" + "5c".repeat(20);
+  const pass = {...unpaid,requests:100,payee};
+  const text = command(pass);
+  assert.match(text, /^quietbill quote /);
+  assert.equal(command(pass,true), "npx github:nobosslab/" + text);
+  assert.ok(text.endsWith("--payee "+payee+" --uses 100"));
+  assert.doesNotMatch(text,/--max|--link|--send|--again|--another-pass/);
+  for(const change of [{payee:"0x00"}, {payee:payee+" nor"}, {requests:0},{requests:2.5},{requests:10001},{requests:"2"},
+    {ask:"\u2028"}, {url:shop.url+"#x"}, {ask:"outside\u202e"}]){
+    assert.equal(offer({...pass,...change}), null);
+    assert.throws(()=>command({...pass,...change}));
+  }
 });

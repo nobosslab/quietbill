@@ -39,6 +39,7 @@ export declare const status: () => Promise<{
     } | undefined;
     passes?: {
         shop: string;
+        payee: `0x${string}`;
         for: string;
         used: string;
     }[] | undefined;

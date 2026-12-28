@@ -210,7 +210,8 @@ function showJob(j: Job, text: string) {
 async function look({ first = false, mine = false } = {}) {
   try {
     const { ok, body } = await ask<Status>(word ? `?for=${encodeURIComponent(word)}` : "");
-    if (!ok || typeof body.open !== "boolean") throw Error();
+    if (!ok || typeof body.open !== "boolean" || !Number.isInteger(body.left?.now) ||
+        !Array.isArray(body.examples) || !body.examples.every(e => typeof e === "string")) throw Error();
     state = body;
   } catch {
     order.hidden = true;
@@ -345,30 +346,46 @@ import { directory, offer, command } from "./shops.ts";
 
 const utc = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 const anchor = (href: string, label: string) => Object.assign(el("a", "", label), { href });
+const past = $("street").cloneNode(true) as HTMLElement;
+const prices = new Map([...past.querySelectorAll<HTMLTableRowElement>("tr[data-issue]")]
+  .map(row => [row.dataset.issue, row.cells[1]?.textContent]));
+const refresh = $("street-refresh") as HTMLButtonElement;
+const npx = $("street-npx") as HTMLInputElement;
 async function street() {
   const response = await fetch(new URL("/shops.json", counter), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw Error("The directory did not load");
-  const { at, shops, open, paid } = directory(await response.json());
+  const snapshot = await response.json();
+  const { at, shops, open, paid } = directory(snapshot);
   const rows = new DocumentFragment();
-  const prices = new Map([...document.querySelectorAll<HTMLTableRowElement>("#street tr[data-issue]")]
-    .map(row => [row.dataset.issue, row.cells[1]?.textContent]));
+  const examples: (() => void)[] = [];
   for (const s of shops) {
     const row = el("tr"), what = el("td"), price = el("td"), now = el("td");
     row.dataset.issue = s.issue;
     what.append(anchor(s.issue, s.sells));
     const example = open !== null && s.open && offer(s);
     if (example) {
-      const details = el("details"), summary = el("summary", "", "View a sample request");
-      const copy = el("button", "copy", "Copy command") as HTMLButtonElement;
-      const text = command(example);
+      const details = el("details"), summary = el("summary", "", "Check the price yourself");
+      const copy = el("button", "copy", "Copy quote command") as HTMLButtonElement;
+      const code = el("code");
+      examples.push(() => {
+        code.textContent = command(example, npx.checked);
+        copy.textContent = "Copy quote command";
+      });
       copy.type = "button";
       copy.onclick = async () => {
+        if (directory(snapshot).open === null) {
+          copy.textContent = "Out of date. Refresh the list.";
+          return;
+        }
         try {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(code.textContent!);
           copy.textContent = "Copied command";
         } catch { copy.textContent = "Select the command above to copy"; }
       };
-      details.append(summary, el("code", "", text), copy);
+      details.append(summary,
+        el("p", "sample-info", (example.payee ? "Checks the listed wallet and request count." : "Check the wallet against the issue.") +
+          " The seller sees the sample. No payment or pass use."),
+        code, copy);
       what.append(details);
     }
     price.textContent = s.requests ? `${s.price} for ${s.requests} requests` : s.price;
@@ -382,11 +399,15 @@ async function street() {
     rows.append(row);
   }
   // An incomplete refresh must never remove a transaction link shown in the static page.
-  for (const old of document.querySelectorAll<HTMLElement>("#street tr[data-issue]")) {
+  for (const old of past.querySelectorAll<HTMLElement>("tr[data-issue]")) {
     const tx = old.querySelector<HTMLAnchorElement>('a[href^="https://bscscan.com/tx/"]');
     if (tx && !shops.some(s => s.issue === old.dataset.issue && s.payment && tx.href.endsWith("/" + s.payment)))
       throw Error("Missing purchase history");
   }
+  const commands = () => examples.forEach(show => show());
+  commands();
+  npx.onchange = commands;
+  $("street-mode").hidden = !examples.length;
   $("street").replaceChildren(rows);
   document.querySelector(".street th:nth-child(2)")!.textContent = "Last quote";
   $("market-count").textContent = open === null ? "Outside shops" : `${open} of ${shops.length} shops open`;
@@ -396,6 +417,27 @@ async function street() {
   $("street-note").textContent = open === null ? `Last checked ${utc(at)} UTC. Availability unknown.` :
     `Checked ${utc(at)} UTC. Open means the seller returned a signed bill. It does not guarantee delivery. Prices exclude relay fees.`;
 }
-if ($("counter").dataset.counter) street().catch(() => {
-  $("street-note").textContent = "The live list is unavailable. We listed 15 shops by December 28, 2026. These are our five recorded purchases on December 25.";
-});
+async function updateStreet() {
+  refresh.disabled = true;
+  refresh.textContent = "Checking…";
+  try { await street(); }
+  catch {
+    npx.onchange = null;
+    $("street-mode").hidden = true;
+    $("street").replaceChildren(...Array.from(past.childNodes, node => node.cloneNode(true)));
+    document.querySelector(".street th:nth-child(2)")!.textContent = "Price";
+    $("street-open").textContent = "?";
+    $("street-total").textContent = "16";
+    $("street-paid").textContent = "5";
+    $("market-count").textContent = "Outside shops";
+    $("street-note").textContent = "The live list is unavailable. We listed 16 shops by December 28, 2026. These are our five recorded purchases on December 25.";
+  } finally {
+    refresh.disabled = false;
+    refresh.textContent = "Refresh the list";
+  }
+}
+if ($("counter").dataset.counter) {
+  refresh.hidden = false;
+  refresh.onclick = updateStreet;
+  updateStreet();
+}

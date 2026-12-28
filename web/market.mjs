@@ -31,8 +31,13 @@ try {
     await sample.locator("summary").click();
     await sample.locator(".copy").click();
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await sample.locator("code").first().innerText());
-    assert.match(await sample.locator("code").innerText(),/^quietbill buy 'https:.*' --data '/);
+    assert.match(await sample.locator("code").innerText(),/^quietbill quote 'https:.*' --data '.*' (?:--payee 0x[a-fA-F0-9]{40} )?--uses [1-9]\d*$/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false);
+    const localCommand = await sample.locator("code").innerText();
+    await page.check("#street-npx");
+    assert.equal(await sample.locator("code").innerText(),"npx github:nobosslab/"+localCommand);
+    await page.uncheck("#street-npx");
+    assert.equal(await sample.locator("code").innerText(),localCommand);
     assert.equal(await page.locator("#street a[href]:not([href^='https://github.com/']):not([href^='https://bscscan.com/'])").count(),0);
     await page.locator("#model-proof").click();
     await page.locator("#result .stamp").waitFor({timeout:90000});

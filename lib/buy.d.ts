@@ -3,7 +3,15 @@ import { Refusal } from "./bill.ts";
 import type { Bill, Receipt } from "./bill.ts";
 import type { Pass } from "./pass.ts";
 import type { Asked } from "./x402.ts";
-export interface Purchase {
+export interface Expected {
+    /** The address of the seller signing the bill. */
+    payee?: string;
+    /** How many requests this price covers. One for a single request. */
+    uses?: number;
+}
+export interface Purchase extends Expected {
+    /** With payee, allow buying a separate pass from this seller at another address. */
+    anotherPass?: boolean;
     /** Sent as the body of a POST. Without it the request is a GET. */
     data?: string;
     /** The highest price the buyer agrees to, with the token: "0.002 BNB". The relayer's fee comes on top, within limits.json. Without it nothing is paid. */
@@ -96,15 +104,15 @@ export declare function keep({ file, goods }: At, bill: Bill, transaction: strin
     type: string;
     at: string;
 };
-type Way = Pick<Purchase, "max" | "link" | "on">;
+type Way = Pick<Purchase, "max" | "link" | "on" | "payee" | "uses" | "anotherPass">;
 /** An open pass for this address whose payment has begun. Asked first, so that no second one is bought. */
 export declare function openPass({ url, id }: At): Pass | undefined;
 /** Gives the order a number of the open pass. When there is none, `fresh` is bought first, and without it nothing happens. Two orders at once are
  *  kept apart by the lock, so they never buy two passes and never get one number. */
-export declare const takeUse: (at: At, { max, link, on }: Way, old?: Order, fresh?: Asked & {
+export declare function takeUse(at: At, way: Way, old?: Order, fresh?: Asked & {
     key: Hex;
     path: string;
-}) => Promise<{
+}): Promise<{
     order: Order;
     pass: Pass;
     bought: boolean;
@@ -121,7 +129,28 @@ export declare function useNow(at: At, order: Order, send: (payment: string) => 
     answer: Response;
     pass: Pass | undefined;
 }>;
-export declare function buy(address: string, { data, max, again, link, on }?: Purchase): Promise<{
+/** Request a new signed price. No wallet access, pass lookup, order, receipt, key on disk or payment.
+ * The seller can read the sample and sees a fresh address. Verification also reads the configured chain node. */
+export declare function quote(address: string, { data, ...expected }?: Expected & {
+    data?: string;
+}): Promise<{
+    signed: boolean;
+    boundToRequestKey: boolean;
+    passUsed: boolean;
+    fee: string;
+    warning: string;
+    privacy: string;
+    next: string;
+    usesUntil?: string | undefined;
+    uses: number;
+    number: string;
+    text: string;
+    price: string;
+    payee: `0x${string}`;
+    validUntil: string;
+    paid: false;
+}>;
+export declare function buy(address: string, { data, max, again, link, on, payee, uses, anotherPass }?: Purchase): Promise<{
     size: string;
     type: string;
     goods: string;

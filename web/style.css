@@ -177,3 +177,14 @@ header .row{margin-top:26px}
   header .lead{font-size:18px}header .row{gap:8px}
   header .button{padding:10px 12px;font-size:16px}
 }
+
+#outside .price-check{max-width:48em;margin-top:22px;padding:20px 24px;border:1px solid var(--dim)}
+.price-check h3{margin:0;color:var(--light);font-size:clamp(22px,2.1vw,30px)}
+#outside .price-check p{font-size:17px;margin:10px 0}
+#street-refresh{margin-top:5px;font-size:16px}
+.street details summary{color:var(--yellow);padding:4px 0}
+#outside .street .sample-info{max-width:48ch;font-size:15px;line-height:1.55;margin:6px 0 10px}
+.street details code{background:var(--black);padding:12px;line-height:1.5;color:var(--light)}
+@media(max-width:700px){#outside .price-check{padding:16px}#outside .price-check p{font-size:16px}}
+#street-mode:not([hidden]){display:flex;align-items:flex-start;gap:10px;font-size:17px;cursor:pointer;margin-top:12px}
+#street-npx{margin:4px 0 0;width:19px;height:19px;flex-shrink:0;accent-color:var(--yellow)}

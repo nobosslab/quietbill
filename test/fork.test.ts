@@ -374,7 +374,7 @@ test("an agent does it over MCP", { timeout: 300_000 }, async () => {
   const payee = talk("payee");
   const hello = await payer.ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
   assert.equal(hello.result.protocolVersion, "2025-06-18");
-  assert.deepEqual((await payer.ask("tools/list")).result.tools.map((t: Any) => t.name), ["status", "bill", "pay", "buy", "inbox", "check"]);
+  assert.deepEqual((await payer.ask("tools/list")).result.tools.map((t: Any) => t.name), ["status", "bill", "pay", "quote", "buy", "inbox", "check"]);
   assert.equal((await payer.ask("nonsense")).error.code, -32601);
 
   const made = (await payee.use("bill", { amount: "0.001", text: "One answer" })).structuredContent;
@@ -501,9 +501,17 @@ test("a pass is paid once, and four commands use it at a shop of two processes",
   try {
     const at = `http://127.0.0.1:${(front.address() as AddressInfo).port}/`, relayed = fork.relayer.relayed;
     assert.match((await good("payer", "buy", at, "--data", "one")).text, /^4 requests until .* UTC: Text in capitals$/);
-    const first = await good("payer", "buy", at, "--data", "one", "--max", "0.001 BNB");
+    const q = await good("visitor", "quote", at, "--data", "one", "--uses", "4");
+    assert.deepEqual([q.price, q.paid, q.passUsed, q.boundToRequestKey], ["0.001 BNB", false, false, true]);
+    await refused(/bill covers/, "payer", "buy", at, "--data", "one", "--max", "0.001 BNB", "--uses", "1");
+    await refused(/quote checks a price only/, "visitor", "quote", at, "--max", "0.001 BNB");
+    const first = await good("payer", "buy", at, "--data", "one", "--max", "0.001 BNB", "--payee", q.payee, "--uses", "4");
     assert.deepEqual([first.text, first.pass.split(".")[0]], ["ONE", "Pass: 1 of 4 used"]);
-    assert.match((await good("payer", "status")).passes[0].used, /^Pass: 1 of 4 used/);
+    const again = await good("payer", "quote", at, "--data", "two", "--payee", q.payee, "--uses", "4");
+    assert.equal(again.passUsed, false);
+    const pass = (await good("payer", "status")).passes[0];
+    assert.match(pass.used, /^Pass: 1 of 4 used/);
+    assert.equal(pass.payee, q.payee);
     const rest = await Promise.all(["two", "three", "four"].map((data) => good("payer", "buy", at, "--data", data)));
     assert.deepEqual(rest.map((r) => r.text), ["TWO", "THREE", "FOUR"]);
     assert.ok(rest.every((r) => /used, nothing new was paid/.test(r.pass)));

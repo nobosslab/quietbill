@@ -32,10 +32,14 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         --type application/json when it is not plain text; --url https://shop.example
                                         when a web server stands in front, --tunnel for an address from
                                         cloudflared, no account needed, a new one with every start
-  buy URL [--data TEXT] [--max "0.002 BNB"] [--link] [--out FILE] [--again]
-                                        buy from such an address, --max is the highest price; without it
-                                        only the terms are shown; --again repeats an old purchase; an open
-                                        pass for this address is used first, and that costs nothing new
+  quote URL [--data TEXT] [--payee ADDRESS] [--uses N]
+                                        new signed price only, no wallet, no payment or pass use
+  buy URL [--data TEXT] [--max "0.002 BNB"] [--payee ADDRESS] [--uses N] [--link] [--out FILE] [--again]
+                                        --max caps the price before relay fees. An open pass can be used
+                                        even without --max. --again repeats a purchase. --payee checks
+                                        the seller and --uses checks the request count, 1 for a single.
+                                        With --payee, buying a separate pass from that seller at another
+                                        address needs --another-pass if the first pass is still open.
   live FILE                             a counter for a web page: a visitor names a token, one agent of ours buys from
                                         another what a trade in it costs; limits are in FILE, see live.json
   mcp                                   the same for an agent, as an MCP server over stdio
@@ -76,6 +80,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
+      payee: { type: "string" }, "another-pass": { type: "boolean", default: false },
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
       token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, as: { type: "string" }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" }, tunnel: { type: "boolean", default: false },
     },
@@ -89,10 +94,18 @@ async function main(argv: string[]): Promise<number> {
   if (token !== "BNB" && token !== "USDT") throw new Refusal("--token must be BNB or USDT.");
   const as = v.as?.toUpperCase() as Symbol | undefined;
   if (as !== undefined && as !== "BNB" && as !== "USDT") throw new Refusal("--as must be BNB or USDT.");
-  const count = { setup: 0, deposit: 1, status: 0, bill: 1, pay: 1, inbox: 0, check: 1, withdraw: 2, rescue: 0, sell: 1, buy: 1, live: 1, mcp: 0 }[command];
+  const count = { setup: 0, deposit: 1, status: 0, bill: 1, pay: 1, inbox: 0, check: 1, withdraw: 2, rescue: 0, sell: 1, quote: 1, buy: 1, live: 1, mcp: 0 }[command];
   if (count === undefined) throw new Refusal(`Unknown command "${command}". Try --help.`);
   if (as && command !== "withdraw") throw new Refusal(`--as is for "withdraw" only.`);
   if (args.length !== count) throw new Refusal(`"${command}" takes ${count} argument${count === 1 ? "" : "s"}, got ${args.length}. Try --help.`);
+  if (v.payee !== undefined && !["quote","buy"].includes(command)) throw new Refusal("--payee goes with quote or buy.");
+  if (v["another-pass"] && command !== "buy") throw new Refusal("--another-pass goes with buy.");
+  if (command === "quote" && (v.send || v.max !== undefined || v.link || v.out !== undefined || v.again))
+    throw new Refusal("quote checks a price only. Leave out --send, --max, --link, --out and --again.");
+  const expected = {
+    ...(v.payee === undefined ? {} : { payee: v.payee }),
+    ...(v.uses === undefined ? {} : { uses: /^[1-9]\d*$/.test(v.uses) ? Number(v.uses) : NaN }),
+  };
   const print = (value: object) => {
     console.log(v.json ? JSON.stringify(value, null, 2) : show(value));
     if (!v.json && !("next" in value) && !("free" in value) && (("sent" in value && !value.sent) || ("paid" in value && !value.paid))) console.log("\nNothing was sent. Add --send to do it.");
@@ -166,8 +179,11 @@ async function main(argv: string[]): Promise<number> {
       else console.log("It answers only on this machine. Put it behind a web server with https to sell to others, and say its address with --url. Or add --tunnel.");
       return new Promise(() => {}); // until somebody stops it
     }
+    case "quote":
+      print(await (await import("./buy.ts")).quote(args[0]!, { ...expected, data: v.data }));
+      return 0;
     case "buy": {
-      const got = await (await import("./buy.ts")).buy(args[0]!, { ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link,
+      const got = await (await import("./buy.ts")).buy(args[0]!, { ...expected, anotherPass: v["another-pass"], ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link,
         on: (s) => { if (s.step === "bill") console.error(s.privacy); } });
       if (v.out && "goods" in got) copyFileSync(got.goods, v.out);
       print(v.out && "goods" in got ? { ...got, text: undefined, goods: v.out } : got);
