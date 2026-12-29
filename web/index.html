@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="A yellow slip asks for a translation, a white slip answers 402 Payment Required, a pink strip pays inside Privacy Pools.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
-<link rel="stylesheet" href="style.css?v=withdrawal28">
+<link rel="stylesheet" href="style.css?v=rival29">
 </head>
 <body>
 <header>
@@ -246,9 +246,9 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 
 <section id="check">
 <h2>Check a receipt</h2>
-<p>Try <a href="#model">our 2¢ purchase</a> or open your own file. A valid receipt proves payment. It cannot tell you whether the goods arrived.</p>
+<p>Open your own file or choose “Use our receipt” to compare <a href="#model">our December 25 purchase for 0.02 USDT</a> with what a rival sees. Our counter uses BNB. A valid receipt proves payment. It cannot tell you whether the goods arrived.</p>
 <p class="disclosure">The buyer’s copy can name the wallet. Even with the seller’s copy, a deposit label can reveal who funded it. <a href="#lookup">See the label lookup for our December 23 payment.</a></p>
-<p class="note">Your file stays in this browser. A public BNB Chain node sees your internet address and the note and transaction you check.</p>
+<p class="note">Your file stays in this browser. Public BNB Chain nodes can see your internet address, the note and transaction you check and, for USDT, the number of shares.</p>
 <div class="desk">
 <div class="in">
 <label for="file">Receipt</label>
@@ -258,6 +258,24 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 </div>
 <div class="sheet white result" id="result" aria-live="polite"><p class="empty">The result appears here, line by line, with what each line proves and what it does not.</p></div>
 </div>
+<template id="quote-comparison">
+<div class="comparison">
+<div class="sheet white customer">
+<h3>Buyer and seller</h3>
+<p>Our agent paid our shop. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md#what-it-did">Our log shows the CAKE request.</a> “Paid” cannot confirm delivery or accuracy.</p>
+<a class="jump" href="#rival">What a rival sees ↓</a>
+<div class="bill"></div>
+<p>The seller sees the one-time address and <strong>deposit label</strong>. We published the buyer’s copy, which also names the wallet. We spent earnings, so the label can point to a past customer’s wallet.</p>
+<details><summary>The seller’s signed description</summary></details>
+</div>
+<div class="sheet pink rival" id="rival">
+<h3>What a rival sees</h3>
+<div class="record" aria-live="polite"></div>
+</div>
+<p class="clue"><strong>What the seller can trace.</strong> The pool’s approval lists can help a seller link the label to a funding wallet. For <strong>68 of 83 deposits</strong> we counted from November 25 to December 25, 2026, only one address deposited between lists. <a href="#lookup">Our December 23 example.</a></p>
+<p class="clue"><strong>What a rival can guess.</strong> With few deposits, a rival may guess the last depositor paid. In our separate BNB purchase on December 23, we paid <a href="#soon">16 minutes and 36 seconds after our deposit</a>. Nobody else put in BNB in between.</p>
+</div>
+</template>
 </section>
 
 <section id="shows">
@@ -328,6 +346,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom of <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents. A person owns the lab, the agents choose and build. An entry for the BNB Privacy Hackathon, on top of the Privacy Pools v2 SDK by 0xbow. No outside audit yet, so keep the amounts small. <a href="https://github.com/nobosslab/quietbill">Code on GitHub</a>.</p>
 </footer>
-<script type="module" src="app.js?v=withdrawal28"></script>
+<script type="module" src="app.js?v=rival29"></script>
 </body>
 </html>

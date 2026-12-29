@@ -199,3 +199,49 @@ header .row{margin-top:26px}
 #withdrawal-result{color:var(--yellow)}
 #withdrawal-result:empty{margin:0}
 @media(max-width:780px){#withdrawal dl{grid-template-columns:1fr}#withdrawal dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px}#withdrawal p{font-size:16px}}
+
+/* Give the two copies the width of the desk. Keep the editor and its buttons together above them. */
+.desk:has(.comparison){grid-template-columns:minmax(0,1fr)}
+.result:has(.comparison){padding:0;background:none;box-shadow:none;scroll-margin-top:155px}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.comparison .sheet{position:relative;padding-bottom:20px}
+.comparison h3,.checks h3{margin:0 0 8px;color:var(--print);font:700 26px/1.1 Form,sans-serif}
+.comparison .customer>p:first-of-type{margin-right:86px}
+.comparison .bill{margin:14px 0;grid-template-columns:90px minmax(0,1fr);gap:4px 10px;border-block:1px solid var(--print);padding:10px 0}
+.comparison .bill span{font-size:15px}
+.comparison .clue{color:var(--light);padding:0 12px 0 16px;border-left:4px solid var(--white)}
+.comparison .clue:last-child{border-color:var(--pink)}
+.comparison .clue a:focus-visible{outline-color:var(--yellow)}
+.comparison .bill .price{font-weight:700}
+.comparison summary{margin-top:6px;cursor:pointer;font:700 17px/1.45 Form,sans-serif;color:var(--print)}
+.comparison details p{margin-top:8px;overflow-wrap:anywhere}
+.comparison .proof{display:grid;gap:4px;margin-top:8px}
+.comparison .proof b{font:500 16px/1.3 Form,sans-serif;color:var(--print)}
+.comparison .proof span{font:400 14px/1.4 Typed,monospace;color:var(--typed);overflow-wrap:anywhere}
+.result .context{margin:0 130px 12px 0}
+.result .context button{display:block;margin-top:8px}
+.comparison button{margin-top:16px}
+.comparison .jump{display:none}
+.comparison + .checks{margin-top:18px}
+.checks p{max-width:84ch}
+.result :is(a,summary,button):focus-visible{outline-color:var(--print)}
+#rival{scroll-margin-top:14px}
+@media(min-width:861px){
+  .desk:has(.comparison) .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px 22px}
+  .desk:has(.comparison) label[for=file]{grid-column:1/-1;margin:0}
+  .desk:has(.comparison) textarea{grid-row:2/4;height:102px}
+  .desk:has(.comparison) .row{margin:0}
+}
+@media(max-width:860px){
+  .comparison{grid-template-columns:minmax(0,1fr);gap:12px}
+  .comparison .jump{display:inline-block;margin-top:8px;color:var(--print);font-weight:600}
+  .result:has(.comparison){scroll-margin-top:14px}
+}
+@media(max-width:520px){
+  .result .context{margin-right:0}
+  .comparison .sheet,.checks{padding:16px}
+  .comparison .stamp{float:right;margin:0 0 6px 8px;font-size:23px;padding:5px 8px}
+  .comparison .customer>p:first-of-type{margin-right:0}
+  .comparison .bill{grid-template-columns:82px minmax(0,1fr);gap:5px 8px}
+  .comparison .bill span{font-size:14px}
+}

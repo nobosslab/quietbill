@@ -1,7 +1,7 @@
 // "Step through a real purchase": eight slips, one open at a time. What a slip says about the chain is looked up here, in the visitor's browser.
 // The words and the receipt are ours. Every number of a line comes from the answer of a public node, or the line says "Not known".
-import { createPublicClient, custom, formatUnits, isAddressEqual, parseAbi, parseEventLogs } from "viem";
-import type { Hex } from "viem";
+import { createPublicClient, custom, formatUnits, http, isAddressEqual, parseAbi, parseEventLogs } from "viem";
+import type { Hex, Transport } from "viem";
 import { poseidon1 } from "poseidon-lite/poseidon1";
 import type { Receipt } from "../src/bill.ts";
 import { check } from "../src/check.ts";
@@ -60,18 +60,24 @@ const transport = custom(
   },
   { retryCount: 0 },
 );
-const client = createPublicClient({ transport });
 const ABI = parseAbi([
   "event LeavesInserted(uint256[] newLeaves, uint256 root, uint256 startIndex)",
   "event Note(bytes32 indexed hint, bytes data)",
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
   "event Transacted(uint256[] outputCommitments, uint256[] nullifierHashes, address indexed asset, uint256 withdrawnValue, address indexed caller)",
   "event Relayed(address indexed asset, address indexed recipient, uint256 recipientAmount, address indexed feeRecipient, uint256 fee, uint256 gasFunding)",
 ]);
-async function look(hash: Hex) {
-  const [receipt, tx] = await Promise.all([client.getTransactionReceipt({ hash }), client.getTransaction({ hash })]);
-  const block = await client.getBlock({ blockNumber: receipt.blockNumber });
-  return { receipt, tx, at: Number(block.timestamp), events: parseEventLogs({ abi: ABI, logs: receipt.logs }) };
+function reader(via: Transport) {
+  const client = createPublicClient({ transport: via });
+  return async (hash: Hex) => {
+    const [receipt, tx] = await Promise.all([client.getTransactionReceipt({ hash }), client.getTransaction({ hash })]);
+    const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+    return { receipt, tx, block, at: Number(block.timestamp), events: parseEventLogs({ abi: ABI, logs: receipt.logs }) };
+  };
 }
+const look = reader(transport);
+// For the December 25 comparison, ask only the node that still serves this transaction.
+export const readArchive = reader(http(RPC_OLD, { retryCount: 0, timeout: 12_000 }));
 /** Asked once. After a failure the next press asks again. */
 const once = <T>(ask: () => Promise<T>) => {
   let going: Promise<T> | undefined;

@@ -2,8 +2,9 @@
 import { check } from "../src/check.ts";
 import type { Result } from "../src/check.ts";
 import type { Receipt } from "../src/bill.ts";
-import { symbolOf, units } from "../src/chain.ts";
-import { el, lineOf, steps } from "./steps.ts";
+import { EXPLORER, symbolOf, TOKENS, units } from "../src/chain.ts";
+import { el, lineOf, readArchive, steps } from "./steps.ts";
+import { ourQuote, publicRecord } from "./rival.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const file = $<HTMLTextAreaElement>("file"), result = $("result"), go = $<HTMLButtonElement>("go"), forge = $("forge");
@@ -11,12 +12,88 @@ const file = $<HTMLTextAreaElement>("file"), result = $("result"), go = $<HTMLBu
 let good = "";
 let turn = 0;
 
-function show(r: Result) {
+const explorer = (hash: string) => Object.assign(el("a", "explorer", hash), {
+  href: EXPLORER + hash, title: "Open this transaction on BscScan", referrerPolicy: "no-referrer",
+});
+const timeOf = (seconds: number) => new Date(seconds * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC");
+
+function rows(box: Element, values: readonly (readonly [string, string | HTMLElement])[]) {
+  for (const [label, value] of values) {
+    const field = el("span", label === "Shop price" ? "price" : "");
+    field.append(value);
+    box.append(el("b", "", label), field);
+  }
+}
+
+// A slow or missing block must never change the receipt verdict. Each check owns its own box.
+async function readPublic(box: HTMLElement, r: Receipt) {
+  box.replaceChildren(el("p", "", "Reading this transaction and its block from BNB Chain…"));
+  try {
+    const data = publicRecord(r, await readArchive(r.transaction));
+    if (!data) throw Error("No matching record");
+    const facts = el("div", "bill"), details = el("details");
+    rows(facts, [
+      ["BscScan", explorer(data.transaction)],
+      ["Block", data.block.toLocaleString("en-US")],
+      ["Paid at", timeOf(data.at)],
+      ["Shop price", "Not shown"],
+      ["BNB sent", units(data.value, TOKENS.BNB.id)],
+      ["Relay fee", units(data.fee, data.asset)],
+      ["From · relayer", data.from],
+      ["To · pool", data.to],
+      ["Token · ppUSDT", data.asset],
+      ["Gas paid", units(data.gas, TOKENS.BNB.id)],
+      ["Sealed notes", `${data.spent} spent, ${data.made} created`],
+    ]);
+    const match = el("div", "proof");
+    rows(match, [["Public tag", data.tag], ["Sealed note", data.sealed]]);
+    details.append(el("summary", "", "How we matched the payment"),
+      el("p", "", "The pool recorded these two numbers. They match the bill’s tag and the receipt’s sealed note. Anyone with our file can make that link."), match,
+      el("p", "", `We checked the addresses and searched ${data.bytes.toLocaleString("en-US")} bytes of call data and events for the missing values. This checks only what appears directly.`));
+    box.replaceChildren(el("p", "", "Live from BNB Chain. The payment omits the bill number, text, price, both wallets, one-time address and deposit label."), facts,
+      el("p", "", "The relayer sent this transaction and paid for gas. The pool paid the relay fee in ppUSDT shares."), details);
+  } catch {
+    const retry = Object.assign(el("button", "dark", "Read the public record again"), { type: "button", onclick: () => void readPublic(box, r) });
+    box.replaceChildren(el("p", "", "Public record unavailable. The receipt passed, but we couldn’t confirm the extra details with BNB Chain."), retry);
+  }
+}
+
+function comparison(r: Receipt, stamp: HTMLElement) {
+  const pair = $<HTMLTemplateElement>("quote-comparison").content.firstElementChild!.cloneNode(true) as HTMLElement;
+  pair.querySelector(".customer")!.prepend(stamp);
+  rows(pair.querySelector(".customer .bill")!, [
+    ["BscScan", explorer(r.transaction)],
+    ["Bill", r.bill.number],
+    ["Issued at", timeOf(r.bill.issuedAt)],
+    ["Shop price", r.bill.price],
+    ["In shares", units(r.bill.amount, r.bill.token)],
+    ["Relay fee", "About 0.02335 USDT"],
+    ["Our total", "About 0.04335 USDT"],
+    ["Seller", r.bill.payee],
+    ["Payer address", r.payer],
+    ["Buyer’s wallet", r.owner!.wallet],
+    ["Deposit label", r.notes[0]!.label],
+  ]);
+  pair.querySelector(".customer details")!.append(el("p", "", r.bill.text));
+  void readPublic(pair.querySelector<HTMLElement>(".record")!, r);
+  return pair;
+}
+
+function show(r: Result, copy: boolean) {
   const state = r.ok ? "pass" : r.lines.some((l) => l.state === "fail") ? "fail" : "unknown";
-  const parts: HTMLElement[] = [el("div", `stamp ${state}`, { pass: "Paid", fail: "Do not trust", unknown: "Not checked to the end" }[state])];
-  if (r.receipt) {
+  const stamp = el("div", `stamp ${state}`, { pass: "Paid", fail: "Do not trust", unknown: "Not checked to the end" }[state]);
+  const parts: HTMLElement[] = [stamp];
+  const quote = !copy && r.ok && r.receipt && ourQuote(r.receipt);
+  if (copy) parts.push(el("p", "context", "This check uses a private copy of BNB Chain with simulated money."));
+  if (r.ok && !copy && r.receipt && r.receipt.transaction === shownReceipt?.transaction && symbolOf(r.receipt.bill.token) === "BNB") {
+    const context = el("p", "context", "This is our BNB counter receipt. ");
+    const compare = Object.assign(el("button", "dark", "Compare our separate 2¢ USDT purchase"), { type: "button", onclick: () => void sample() });
+    context.append(compare);
+    parts.push(context);
+  }
+  if (r.receipt && !quote) {
     const { bill, payer, owner } = r.receipt, head = el("div", "bill");
-    for (const [k, v] of [["Bill", bill.number], ["For", bill.text], ["Amount", symbolOf(bill.token) === "BNB" ? bill.price : `${bill.price} (${units(bill.amount, bill.token)})`], ["Payee", bill.payee], ["Payer", payer], ...(owner ? [["Buyer's wallet", owner.wallet] as const] : [])] as const) head.append(el("b", "", k), el("span", "", v));
+    rows(head, [["Bill", bill.number], ["For", bill.text], ["Amount", symbolOf(bill.token) === "BNB" ? bill.price : `${bill.price} (${units(bill.amount, bill.token)})`], ["Payee", bill.payee], ["Payer", payer], ...(owner ? [["Buyer's wallet", owner.wallet] as const] : [])]);
     parts.push(head);
     if (r.ok) {
       const notice = el("p", "whose", "The buyer’s copy includes a wallet signature. The seller’s copy omits it. The seller can often trace the deposit to its funding wallet. The buyer and the depositor can be different people. ");
@@ -27,8 +104,17 @@ function show(r: Result) {
   }
   // What is wrong comes first, the rest keeps its order.
   const rank = { fail: 0, unknown: 1, pass: 2 };
-  parts.push(...[...r.lines].sort((a, b) => rank[a.state] - rank[b.state]).map((l) => lineOf(l)));
-  result.replaceChildren(...parts);
+  const lines = [...r.lines].sort((a, b) => rank[a.state] - rank[b.state]).map(l => {
+    const line = lineOf(l);
+    if (!copy && l.id === "transaction" && l.state === "pass" && /^0x[\da-f]{64}$/i.test(l.detail))
+      line.querySelector("code")!.replaceChildren(explorer(l.detail));
+    return line;
+  });
+  if (quote) {
+    const checks = el("div", "sheet white checks");
+    checks.append(el("h3", "", "How the receipt passed"), ...lines);
+    result.replaceChildren(comparison(r.receipt!, stamp), checks);
+  } else result.replaceChildren(...parts, ...lines);
 }
 
 /** A counter on a private copy of the chain names its own node. That counts only while the page itself runs on this machine. */
@@ -46,13 +132,14 @@ async function run() {
   go.disabled = true;
   result.replaceChildren(el("p", "empty", "Asking BNB Chain…"));
   try {
-    const r = await check(parsed, node());
+    const options = node();
+    const r = await check(parsed, options);
     if (mine !== turn) return; // a newer check has started
-    show(r);
+    show(r, !!options.rpc);
     if (r.ok) good = file.value;
     forge.hidden = !good;
     // On a phone the result is below everything one can press here.
-    if (matchMedia("(max-width:860px)").matches) result.scrollIntoView({ block: "start" });
+    if (result.querySelector(".comparison") || matchMedia("(max-width:860px)").matches) result.scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) result.replaceChildren(el("p", "empty", "This file could not be checked. It is not a receipt we understand."));
   } finally {
@@ -71,12 +158,26 @@ const tricks: Record<string, (r: any) => void> = {
 };
 
 go.onclick = run;
-async function sample(name = "agent-receipt.json") {
-  const answer = await fetch(name).catch(() => undefined);
-  if (!answer?.ok) return result.replaceChildren(el("p", "empty", "Our receipt did not load. Try again."));
-  file.value = await answer.text();
+// An edit or a second file supersedes even a sample that has not finished loading.
+file.oninput = () => {
+  ++turn;
+  go.disabled = false;
+  good = "";
+  forge.hidden = true;
+  result.replaceChildren(el("p", "empty", "Check the edited receipt to see the result."));
+};
+async function openReceipt(contents: Promise<string | undefined>) {
+  const mine = ++turn;
+  go.disabled = true;
+  result.replaceChildren(el("p", "empty", "Opening the receipt…"));
+  const text = await contents.catch(() => undefined);
+  if (mine !== turn) return;
+  go.disabled = false;
+  if (text === undefined) return result.replaceChildren(el("p", "empty", "The receipt did not load. Try again."));
+  file.value = text;
   await run();
 }
+const sample = (name = "agent-receipt.json") => openReceipt(fetch(name).then(a => a.ok ? a.text() : undefined));
 $("sample").onclick = () => sample();
 // These links load the buyer’s local receipt copy. They start no payment.
 $("model-proof").addEventListener("click", () => void sample());
@@ -84,7 +185,7 @@ $("ours").addEventListener("click", () => void sample());
 $("whole").addEventListener("click", () => void sample("receipt.json"));
 $<HTMLInputElement>("pick").onchange = async (e) => {
   const chosen = (e.target as HTMLInputElement).files?.[0];
-  if (chosen) (file.value = await chosen.text()), await run();
+  if (chosen) await openReceipt(chosen.text());
 };
 forge.onclick = async (e) => {
   const trick = (e.target as HTMLElement).dataset.forge;
