@@ -201,12 +201,21 @@ header .row{margin-top:26px}
 @media(max-width:780px){#withdrawal dl{grid-template-columns:1fr}#withdrawal dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px}#withdrawal p{font-size:16px}}
 
 /* Give the two copies the width of the desk. Keep the editor and its buttons together above them. */
+/* A native link can reach the receipt before the script has finished loading. */
+.result:not(:target)>.waiting:not(.comparison),.result:target>.empty:has(+.waiting){display:none}
+.result:target:has(.waiting){scroll-margin-top:14px;padding:0;background:none;box-shadow:none}
+.waiting{display:grid;gap:12px}
+.waiting h3{margin:0 0 8px;color:var(--print);font:700 26px/1.1 Form,sans-serif}
+.waiting .sheet{min-height:132px}
 .desk:has(.comparison){grid-template-columns:minmax(0,1fr)}
 .result:has(.comparison){padding:0;background:none;box-shadow:none;scroll-margin-top:155px}
 .comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .comparison .sheet{position:relative;padding-bottom:20px}
 .comparison h3,.checks h3{margin:0 0 8px;color:var(--print);font:700 26px/1.1 Form,sans-serif}
 .comparison .customer>p:first-of-type{margin-right:86px}
+.comparison .answer{margin:10px 0;padding:9px 0;border-block:1px solid var(--print);background:none;color:var(--typed);white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.4 Typed,monospace}
+.comparison .readers{display:grid;gap:5px;margin-top:10px}
+.comparison .readers strong{color:var(--print)}
 .comparison .bill{margin:14px 0;grid-template-columns:90px minmax(0,1fr);gap:4px 10px;border-block:1px solid var(--print);padding:10px 0}
 .comparison .bill span{font-size:15px}
 .comparison .clue{color:var(--light);padding:0 12px 0 16px;border-left:4px solid var(--white)}
@@ -214,6 +223,8 @@ header .row{margin-top:26px}
 .comparison .clue a:focus-visible{outline-color:var(--yellow)}
 .comparison .bill .price{font-weight:700}
 .comparison summary{margin-top:6px;cursor:pointer;font:700 17px/1.45 Form,sans-serif;color:var(--print)}
+.comparison .fields{margin:10px 0}
+.comparison .fields .bill{margin:6px 0 12px}
 .comparison details p{margin-top:8px;overflow-wrap:anywhere}
 .comparison .proof{display:grid;gap:4px;margin-top:8px}
 .comparison .proof b{font:500 16px/1.3 Form,sans-serif;color:var(--print)}
@@ -227,6 +238,7 @@ header .row{margin-top:26px}
 .result :is(a,summary,button):focus-visible{outline-color:var(--print)}
 #rival{scroll-margin-top:14px}
 @media(min-width:861px){
+  .comparison .fields[open] summary{display:none}
   .desk:has(.comparison) .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px 22px}
   .desk:has(.comparison) label[for=file]{grid-column:1/-1;margin:0}
   .desk:has(.comparison) textarea{grid-row:2/4;height:102px}
@@ -242,6 +254,8 @@ header .row{margin-top:26px}
   .comparison .sheet,.checks{padding:16px}
   .comparison .stamp{float:right;margin:0 0 6px 8px;font-size:23px;padding:5px 8px}
   .comparison .customer>p:first-of-type{margin-right:0}
+  .comparison .answer{font-size:13px}
+  .comparison .customer p{font-size:15px;line-height:1.35}
   .comparison .bill{grid-template-columns:82px minmax(0,1fr);gap:5px 8px}
   .comparison .bill span{font-size:14px}
 }

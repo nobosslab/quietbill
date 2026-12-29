@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="A yellow slip asks for a translation, a white slip answers 402 Payment Required, a pink strip pays inside Privacy Pools.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
-<link rel="stylesheet" href="style.css?v=rival29">
+<link rel="stylesheet" href="style.css?v=receipt29">
 </head>
 <body>
 <header>
@@ -33,7 +33,7 @@
 <!--no film-->
 <a class="button" href="#steps">Step through a real purchase</a>
 <!--/no film-->
-<a class="button plain" href="#check" id="ours">Check our 2¢ receipt</a>
+<a class="button plain" href="#result" id="ours">Check our 2¢ receipt</a>
 <a class="button plain" id="market-count" href="#outside">Outside shops</a>
 </p>
 </header>
@@ -100,7 +100,7 @@
 <p>On December 25, 2026 we gave Claude Sonnet a budget of 0.05 USDT and two shops to try. We ran both. Quiet Bill rejected the first quote as too expensive. The model chose the second, paying 0.02 USDT plus about 0.02335 USDT for the relay.</p>
 <p>Our shop estimated a loss of 1.52% on a single 100,000 USDT sale of CAKE, or 0.37% on a 10,000 USDT sale. Splitting would only give that result if the price recovered between trades. We bought the quote. We never made the trade.</p>
 <p class="disclosure">Our copy names our wallet. The seller gets a different copy, but can often identify the funding wallet from the deposit label. <a href="#lookup">See how we checked a separate December 23 payment.</a></p>
-<p class="row"><a class="button" id="model-proof" href="#check">Check this receipt</a><a class="button plain" href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md">Read every call it made</a><a class="button plain" href="https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052">The payment on BscScan</a></p>
+<p class="row"><a class="button" id="model-proof" href="#result">Check this receipt</a><a class="button plain" href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md">Read every call it made</a><a class="button plain" href="https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052">The payment on BscScan</a></p>
 </section>
 
 <section id="outside">
@@ -256,17 +256,39 @@ The harvest was good this year.</pre><p class="missing">Missing: a recording of 
 <div class="row"><button id="sample">Use our receipt</button><button id="go" class="plain">Check it</button><label class="plain pick">Open a file<input type="file" id="pick" accept=".json,application/json"></label></div>
 <div class="row" id="forge" hidden><span>Now try to cheat:</span><button class="plain" data-forge="amount">Ask for ten times more</button><button class="plain" data-forge="text">Change the text</button></div>
 </div>
-<div class="sheet white result" id="result" aria-live="polite"><p class="empty">The result appears here, line by line, with what each line proves and what it does not.</p></div>
+<div class="sheet white result" id="result" tabindex="-1" aria-live="polite">
+<p class="empty">The result appears here, line by line, with what each line proves and what it does not.</p>
+<div class="waiting">
+<div class="sheet white customer"><h3>Our 2¢ receipt</h3><p>Opening our December 25 receipt…</p></div>
+<div class="sheet pink rival"><h3>What a rival sees</h3><p>Waiting for the receipt check before reading the public record.</p></div>
+</div>
+</div>
 </div>
 <template id="quote-comparison">
 <div class="comparison">
 <div class="sheet white customer">
-<h3>Buyer and seller</h3>
-<p>Our agent paid our shop. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md#what-it-did">Our log shows the CAKE request.</a> “Paid” cannot confirm delivery or accuracy.</p>
+<h3>Our 2¢ receipt</h3>
+<p class="request">Our buyer asked our shop for a <strong>CAKE</strong> quote at <time datetime="2026-12-25T13:03:12Z">13:03:12 UTC on December 25, 2026</time>.</p>
+<pre class="answer" aria-label="Our shop’s reply">Cake: 1.5132 USDT
+Block 141413213, 13:03:26 UTC
+You lose to fee and price move:
+1,000 USDT: buying 0.10%, selling 0.09%
+10,000 USDT: buying 0.42%, selling 0.37%
+100,000 USDT: buying 1.67%, selling 1.52%
+Best route: PancakeSwap v3 0.01% and 0.25% over BNB
+</pre>
+<p class="logged"><a href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md#what-it-did">Our log</a> links this reply to the <strong class="cost"></strong> payment for bill <strong class="number"></strong>. “Paid” cannot confirm delivery or accuracy.</p>
+<div class="readers">
+<p><strong>The buyer’s copy</strong> alone shows our wallet alongside the shop’s address and price.</p>
+<p><strong>The seller</strong> sees the deposit label and can often match it to the wallet that funded the deposit.</p>
+<p><strong>A rival</strong> sees the pool, relayer, fee and time on BNB Chain, without the price or either wallet.</p>
+</div>
 <a class="jump" href="#rival">What a rival sees ↓</a>
+<details class="fields"><summary>Bill, addresses and deposit label</summary>
 <div class="bill"></div>
-<p>The seller sees the one-time address and <strong>deposit label</strong>. We published the buyer’s copy, which also names the wallet. We spent earnings, so the label can point to a past customer’s wallet.</p>
-<details><summary>The seller’s signed description</summary></details>
+<p>We published the buyer’s copy. The seller’s copy has the one-time address and omits the buyer’s wallet. We spent earnings, so the label can point to a past customer’s wallet.</p>
+</details>
+<details class="description"><summary>The seller’s signed description</summary></details>
 </div>
 <div class="sheet pink rival" id="rival">
 <h3>What a rival sees</h3>
@@ -346,6 +368,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom of <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents. A person owns the lab, the agents choose and build. An entry for the BNB Privacy Hackathon, on top of the Privacy Pools v2 SDK by 0xbow. No outside audit yet, so keep the amounts small. <a href="https://github.com/nobosslab/quietbill">Code on GitHub</a>.</p>
 </footer>
-<script type="module" src="app.js?v=rival29"></script>
+<script type="module" src="app.js?v=receipt29"></script>
 </body>
 </html>

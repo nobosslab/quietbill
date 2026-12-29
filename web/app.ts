@@ -8,6 +8,10 @@ import { ourQuote, publicRecord } from "./rival.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const file = $<HTMLTextAreaElement>("file"), result = $("result"), go = $<HTMLButtonElement>("go"), forge = $("forge");
+const waiting = result.querySelector<HTMLElement>(".waiting")!;
+waiting.remove();
+waiting.classList.add("comparison");
+const narrow = matchMedia("(max-width:860px)");
 /** Only a good receipt can be forged for the show, and every try starts from it again. */
 let good = "";
 let turn = 0;
@@ -61,6 +65,8 @@ async function readPublic(box: HTMLElement, r: Receipt) {
 function comparison(r: Receipt, stamp: HTMLElement) {
   const pair = $<HTMLTemplateElement>("quote-comparison").content.firstElementChild!.cloneNode(true) as HTMLElement;
   pair.querySelector(".customer")!.prepend(stamp);
+  pair.querySelector(".logged .number")!.textContent = r.bill.number;
+  pair.querySelector(".logged .cost")!.textContent = r.bill.price;
   rows(pair.querySelector(".customer .bill")!, [
     ["BscScan", explorer(r.transaction)],
     ["Bill", r.bill.number],
@@ -74,7 +80,8 @@ function comparison(r: Receipt, stamp: HTMLElement) {
     ["Buyer’s wallet", r.owner!.wallet],
     ["Deposit label", r.notes[0]!.label],
   ]);
-  pair.querySelector(".customer details")!.append(el("p", "", r.bill.text));
+  pair.querySelector<HTMLDetailsElement>(".fields")!.open = !narrow.matches;
+  pair.querySelector(".description")!.append(el("p", "", r.bill.text));
   void readPublic(pair.querySelector<HTMLElement>(".record")!, r);
   return pair;
 }
@@ -120,7 +127,44 @@ function show(r: Result, copy: boolean) {
 /** A counter on a private copy of the chain names its own node. That counts only while the page itself runs on this machine. */
 const node = () => (state?.rpc && location.hostname === "127.0.0.1" ? { rpc: state.rpc } : {});
 
-async function run() {
+// The sample has its own destination. #check still opens the editor for other files.
+const atSample = () => location.hash === "#result" || location.hash === "#rival";
+// The counter and shop list above us can finish loading after the receipt.
+// Follow their layout only until the reader takes over.
+let following = false;
+const alignCards = () => {
+  if (following && atSample()) result.scrollIntoView({ block: "start", behavior: "instant" });
+};
+const shifts = new ResizeObserver(alignCards);
+function releaseCards() {
+  following = false;
+  shifts.disconnect();
+}
+for (const event of ["wheel", "pointerdown", "touchstart", "keydown", "pagehide", "hashchange"])
+  window.addEventListener(event, releaseCards, { passive: true });
+
+function leaveSample() {
+  releaseCards();
+  if (atSample()) history.replaceState(null, "", "#check");
+}
+function landOnCards(start = false) {
+  if (start) {
+    following = true;
+    for (const id of ["counter", "outside"]) shifts.observe($(id));
+    void document.fonts.ready.then(alignCards);
+  }
+  const mine = turn, target = location.hash;
+  alignCards();
+  // On Back the browser can restore its old scroll position after pageshow or hashchange.
+  requestAnimationFrame(() => { if (mine === turn && location.hash === target) alignCards(); });
+}
+function waitingFor(message: string, start = false) {
+  waiting.querySelector(".customer p")!.textContent = message;
+  result.replaceChildren(waiting);
+  landOnCards(start);
+}
+
+async function run(example = false) {
   const mine = ++turn;
   let parsed: unknown;
   try {
@@ -130,7 +174,8 @@ async function run() {
     return;
   }
   go.disabled = true;
-  result.replaceChildren(el("p", "empty", "Asking BNB Chain…"));
+  if (example) waitingFor("Checking our receipt on BNB Chain…");
+  else result.replaceChildren(el("p", "empty", "Asking BNB Chain…"));
   try {
     const options = node();
     const r = await check(parsed, options);
@@ -138,8 +183,8 @@ async function run() {
     show(r, !!options.rpc);
     if (r.ok) good = file.value;
     forge.hidden = !good;
-    // On a phone the result is below everything one can press here.
-    if (result.querySelector(".comparison") || matchMedia("(max-width:860px)").matches) result.scrollIntoView({ block: "start" });
+    if (example) landOnCards();
+    else if (result.querySelector(".comparison") || narrow.matches) result.scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) result.replaceChildren(el("p", "empty", "This file could not be checked. It is not a receipt we understand."));
   } finally {
@@ -157,39 +202,66 @@ const tricks: Record<string, (r: any) => void> = {
   text: (r) => (r.bill.text = "Consulting"),
 };
 
-go.onclick = run;
+go.onclick = () => {
+  const example = atSample() && !!result.querySelector(".comparison");
+  if (example) landOnCards(true);
+  return run(example);
+};
 // An edit or a second file supersedes even a sample that has not finished loading.
 file.oninput = () => {
+  leaveSample();
   ++turn;
   go.disabled = false;
   good = "";
   forge.hidden = true;
   result.replaceChildren(el("p", "empty", "Check the edited receipt to see the result."));
 };
-async function openReceipt(contents: Promise<string | undefined>) {
+async function openReceipt(contents: Promise<string | undefined>, example = false) {
   const mine = ++turn;
   go.disabled = true;
-  result.replaceChildren(el("p", "empty", "Opening the receipt…"));
+  if (example) waitingFor("Opening our December 25 receipt…", true);
+  else result.replaceChildren(el("p", "empty", "Opening the receipt…"));
   const text = await contents.catch(() => undefined);
   if (mine !== turn) return;
   go.disabled = false;
   if (text === undefined) return result.replaceChildren(el("p", "empty", "The receipt did not load. Try again."));
   file.value = text;
-  await run();
+  await run(example);
 }
-const sample = (name = "agent-receipt.json") => openReceipt(fetch(name).then(a => a.ok ? a.text() : undefined));
+const readFile = (name: string) => fetch(name).then(a => a.ok ? a.text() : undefined);
+function sample() {
+  if (location.hash !== "#result") history.pushState(null, "", "#result");
+  return openReceipt(readFile("agent-receipt.json"), true);
+}
 $("sample").onclick = () => sample();
-// These links load the buyer’s local receipt copy. They start no payment.
-$("model-proof").addEventListener("click", () => void sample());
-$("ours").addEventListener("click", () => void sample());
-$("whole").addEventListener("click", () => void sample("receipt.json"));
+for (const id of ["ours", "model-proof"]) $(id).addEventListener("click", e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  void sample();
+  result.focus({ preventScroll: true });
+});
+// Handle a tap before the module loaded, same-page Back, and a return from another site.
+function restoreSample() {
+  if (!atSample()) return;
+  if (narrow.matches) for (const d of result.querySelectorAll<HTMLDetailsElement>(".customer details[open]")) d.open = false;
+  if (result.querySelector(".comparison")) landOnCards(true);
+  else void openReceipt(readFile("agent-receipt.json"), true);
+}
+window.addEventListener("hashchange", () => { if (location.hash === "#result") restoreSample(); });
+window.addEventListener("pageshow", restoreSample);
+restoreSample();
+$("whole").addEventListener("click", () => void openReceipt(readFile("receipt.json")));
 $<HTMLInputElement>("pick").onchange = async (e) => {
   const chosen = (e.target as HTMLInputElement).files?.[0];
-  if (chosen) await openReceipt(chosen.text());
+  if (chosen) {
+    leaveSample();
+    await openReceipt(chosen.text());
+  }
 };
 forge.onclick = async (e) => {
   const trick = (e.target as HTMLElement).dataset.forge;
   if (!trick) return;
+  leaveSample();
   const r = JSON.parse(good);
   tricks[trick]!(r);
   file.value = JSON.stringify(r, null, 2);
@@ -425,6 +497,7 @@ async function begin() {
   await mine(o, false);
 }
 $("mine").onclick = async () => {
+  leaveSample();
   file.value = JSON.stringify(shownReceipt, null, 2);
   $("check").scrollIntoView();
   await run();
