@@ -284,11 +284,28 @@ test("the money of a buyer who never came back is found, and old lines go", asyn
   assert.equal(readdirSync(join(home, "quotes")).length, 1);
 });
 
-test("long texts and many notes still fit into a header", async () => {
+test("the 402 body explains the client and units while long offers and receipts still fit their headers", async () => {
   await assert.rejects(shop({ price: "0.002", text: "訳".repeat(200) }, async () => ""), /shorter than 400 bytes/);
   const s = await open("0.002", { text: "訳".repeat(130) });
   const answer = await realFetch(`${s.url}?t=${"a".repeat(5000)}`);
   assert.ok(answer.headers.get(REQUIRED)!.length < 6000);
+  const words = await answer.text();
+  assert.match(words, /Quiet Bill CLI.*x402 client with the quietbill scheme/);
+  assert.doesNotMatch(words, /ppUSDT/);
+  const usdt = await open("0.02", { symbol: "USDT" });
+  const challenge = await realFetch(usdt.url);
+  assert.equal(challenge.status, 402);
+  const body = await challenge.text();
+  assert.match(body, /This costs 0\.02 USDT.*\n.*quietbill scheme.*exact or upto.*\n.*ppUSDT share changes.*PAYMENT-REQUIRED.*18 decimals/);
+  const raw = challenge.headers.get(REQUIRED)!;
+  const header = JSON.parse(Buffer.from(raw, "base64").toString());
+  const offer = header.accepts[0], signed = billFrom(raw).bill;
+  assert.equal(header.error, body.split("\n")[0]);
+  assert.equal(header.resource.description, signed.text);
+  assert.equal(offer.scheme, "quietbill");
+  assert.equal(offer.amount, signed.amount);
+  assert.equal(signed.price, "0.02 USDT");
+  assert.deepEqual([payments(), usdt.worked()], [0, 0]);
   const { bill, stamp } = billFrom(answer.headers.get(REQUIRED));
   const receipt = await core.settle(bill);
   const most = packPayment({ ...receipt, notes: Array.from({ length: 5 }, () => receipt.notes[0]!) }, stamp).length;

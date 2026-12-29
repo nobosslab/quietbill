@@ -150,8 +150,8 @@ export async function shop(offer: Offer, make: (request: Request) => Promise<str
       const request = { method: req.method ?? "GET", path: url.pathname + url.search, body };
       const digest = createHash("sha256").update(JSON.stringify([request.method, request.path])).update(body).digest("hex");
       const asked = requestHash(request.method, request.path, sha256(body)); // what a use of a pass is signed for
-      const ask = ({ bill, stamp }: { bill: Bill; stamp: string }, error: string, more = {}) =>
-        answer(402, `${error}\n`, { [REQUIRED]: packRequired(bill, stamp, ((typeof offer.url === "function" ? offer.url() : offer.url) ?? url.origin) + url.pathname.slice(0, 500), type, error), ...more });
+      const ask = ({ bill, stamp }: { bill: Bill; stamp: string }, error: string, more = {}, help = "") =>
+        answer(402, `${error}${help}\n`, { [REQUIRED]: packRequired(bill, stamp, ((typeof offer.url === "function" ? offer.url() : offer.url) ?? url.origin) + url.pathname.slice(0, 500), type, error), ...more });
 
       const paid = req.headers[PAYMENT];
       const forSale = uses === undefined ? `This costs ${offer.price} ${symbol}: ${offer.text}` : `One payment of ${offer.price} ${symbol} buys ${uses} requests: ${offer.text}`;
@@ -159,7 +159,10 @@ export async function shop(offer: Offer, make: (request: Request) => Promise<str
         const payer = payerIn(req);
         // Without a key that signs every request a pass would belong to whoever sees it. A buyer of the version before gets these words, and pays nothing.
         if (uses !== undefined && !payer) return answer(400, `${forSale}. For a pass the shop needs the address of a key made for it, in the header ${PAYER}. A newer Quiet Bill sends it.\n`);
-        return ask(await quote(digest, payer), forSale);
+        // Explain this offer in the body only. Keep the 402 header and the signed terms unchanged.
+        const client = "\nUse the Quiet Bill CLI or an x402 client with the quietbill scheme. Clients limited to exact or upto cannot pay.";
+        const shares = symbol === "USDT" ? "\nThe price is in USDT. The USDT value of a ppUSDT share changes, so each bill fixes its own share amount in PAYMENT-REQUIRED (18 decimals)." : "";
+        return ask(await quote(digest, payer), forSale, {}, client + shares);
       }
 
       const claim = receiptFrom(paid);

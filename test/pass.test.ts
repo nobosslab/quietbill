@@ -36,15 +36,20 @@ async function holder(url: string, uses = 5) {
 
 test("50 requests need exactly one payment, the 51st is asked to pay anew", async () => {
   const s = await open("0.002", { uses: 50 });
-  const terms: any = await buy(s.url, { data: "a0" });
+  const terms: any = await later(-60_000 / DAY, () => buy(s.url, { data: "a0" }));
   assert.equal(terms.paid, false);
   assert.match(terms.text, /^50 requests until \d{4}-\d\d-\d\d \d\d:\d\d UTC: Turn a text around$/);
   assert.match(terms.pass, /^One payment for 50 requests to this address. The seller knows that these 50 requests come from one buyer/);
   assert.equal(files("passes", ".json").length, 0, "a question leaves nothing");
   const first: any = await buy(s.url, { data: "a0", max: MAX });
-  assert.deepEqual([first.text, first.pass.split(",")[0]], ["0a", "Pass: 1 of 50 used. It ends " + /\d{4}-\d\d-\d\d \d\d:\d\d UTC/.exec(terms.text)![0] + "."]);
-  const until = (json("passes", files("passes", ".json")[0]!).bill.usesUntil - Date.now() / 1000) / 86_400;
-  assert.ok(until > 29.9 && until <= 30, "30 days");
+  // A fresh bill can be issued in the next minute. Check the expiry we actually bought.
+  const bought = json("passes", files("passes", ".json")[0]!).bill;
+  const ends = new Date(bought.usesUntil * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  assert.ok(!terms.text.includes(ends), "the preview was a minute earlier");
+  assert.deepEqual([first.text, first.pass.split(",")[0]], ["0a", "Pass: 1 of 50 used. It ends " + ends + "."]);
+  assert.equal(bought.usesUntil - bought.issuedAt, 30 * 86_400, "30 days");
+  const until = (bought.usesUntil - Date.now() / 1000) / 86_400;
+  assert.ok(until > 29.9 && until <= 30, "30 days from now");
   const second: any = await buy(s.url, { data: "a1" });
   assert.match(second.pass, /^Pass: 2 of 50 used, nothing new was paid\. It ends/, "without --max, because nothing is paid");
   assert.match(second.privacy, /these 50 requests come from one buyer. The public sees one payment instead of 50/);
