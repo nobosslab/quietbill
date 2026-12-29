@@ -116,6 +116,8 @@ export declare const inbox: () => Promise<{
     registered: boolean;
 }>;
 export interface PayOptions {
+    /** Highest total for the whole bill plus relay, for example "0.04 USDT". */
+    maxTotal?: string;
     /** Where the receipt goes. */
     out?: string;
     /** The payer has read what the payment tells this seller about others, and wants it all the same. */
@@ -135,7 +137,7 @@ export declare function termsOf(file: unknown): Promise<{
     paid: false;
 }>;
 /** `file` is the parsed JSON of a bill. Without `send` nothing leaves this machine except a question for the fee. */
-export declare const pay: (file: unknown, send: boolean, { out, link, shop, once }?: PayOptions) => Promise<{
+export declare const pay: (file: unknown, send: boolean, { out, link, shop, once, maxTotal }?: PayOptions) => Promise<{
     next?: string | undefined;
     transaction: string;
     receipt: string;
@@ -149,10 +151,12 @@ export declare const pay: (file: unknown, send: boolean, { out, link, shop, once
 } | {
     needsLink?: string | undefined;
     warning: string;
+    privacy: string;
+    checkedTotal?: string | undefined;
+    totalLimit?: string | undefined;
     amount: string;
     relayerFee: string;
     total: string;
-    privacy: string;
     number: string;
     text: string;
     price: string;
@@ -164,10 +168,12 @@ export declare const pay: (file: unknown, send: boolean, { out, link, shop, once
     transaction: string;
     receipt: string;
     receiptChecked: boolean;
+    privacy: string;
+    checkedTotal?: string | undefined;
+    totalLimit?: string | undefined;
     amount: string;
     relayerFee: string;
     total: string;
-    privacy: string;
     number: string;
     text: string;
     price: string;

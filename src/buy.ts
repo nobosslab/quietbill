@@ -3,10 +3,11 @@
 // `buy` at the end is the command. The steps before it are shared with x402-client.ts, where somebody else's client does the asking.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { isAddress, isAddressEqual, parseUnits } from "viem";
+import { isAddress, isAddressEqual } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Address, Hex } from "viem";
 import { MOST_USES, receiptTypedData, Refusal, useSigned, useTypedData } from "./bill.ts";
+import { amountOf } from "./limits.ts";
 import { LABEL_NOTICE } from "./cover.ts";
 import type { Bill, Receipt } from "./bill.ts";
 import * as core from "./core.ts";
@@ -28,6 +29,8 @@ export interface Purchase extends Expected {
   data?: string;
   /** The highest price the buyer agrees to, with the token: "0.002 BNB". The relayer's fee comes on top, within limits.json. Without it nothing is paid. */
   max?: string;
+  /** A separate ceiling for a new payment, including its relay. A pass counts at its full price. */
+  maxTotal?: string;
   /** The same request was bought before: buy it anew, not show the old goods. */
   again?: boolean;
   /** Pay also when that tells the seller something about other purchases, see `pickFor` in limits.ts. */
@@ -49,11 +52,7 @@ const MOST_SHOWN = 100_000;
 /** The longest wait for paid goods. A shop works five minutes at most. */
 export const PATIENCE = 330_000;
 
-export function amountOf(text: string): { value: bigint; symbol: string } {
-  const [, value, symbol] = /^(\d+(?:\.\d{1,18})?) (BNB|USDT)$/.exec(text.trim()) ?? [];
-  if (!value || !symbol) throw new Refusal('The most you agree to pay needs a token, like "0.002 BNB" or "3 USDT".');
-  return { value: parseUnits(value, 18), symbol };
-}
+export { amountOf } from "./limits.ts";
 
 /** A key for one purchase. Its address goes out with the first request. */
 export function newKey(): { key: Hex; address: Address } {
@@ -155,10 +154,10 @@ export async function mustAgree({ bill }: Asked, max: string | undefined) {
   if ((max === undefined || above(bill, max)) && !(await core.arrived(bill))) throw new Refusal(`This order was begun and is not paid yet. To go on, say the price again: --max "${bill.price}"`);
 }
 /** Pays an order, or goes on with it. The receipt that comes back is the one for the seller, ours lies in the folder. */
-export async function payFor({ url, file }: Pick<At, "url" | "file">, { bill, key, old }: Order, { link, on }: Pick<Purchase, "link" | "on">): Promise<Receipt> {
+export async function payFor({ url, file }: Pick<At, "url" | "file">, { bill, key, old }: Order, { link, on, maxTotal }: Pick<Purchase, "link" | "on" | "maxTotal">): Promise<Receipt> {
   const { store } = core;
   on?.({ step: "bill", bill, privacy: LABEL_NOTICE });
-  const receipt = await core.settle(bill, { shop: url.origin, ...(link ? { link } : {}), ...(key ? { once: privateKeyToAccount(key) } : {}) }).catch((e: Error) => {
+  const receipt = await core.settle(bill, { shop: url.origin, maxTotal, ...(link ? { link } : {}), ...(key ? { once: privateKeyToAccount(key) } : {}) }).catch((e: Error) => {
     if (!core.started(bill)) old ? store.write(file, old) : store.remove(file);
     else if (bill.expiresAt < Date.now() / 1000) throw new Refusal(`${e.message} The bill has expired. If "status" shows that the money is still there, delete ${store.path(file)} to order anew.`);
     throw e;
@@ -185,7 +184,7 @@ export function keep({ file, goods }: At, bill: Bill, transaction: string, answe
 
 // ---- passes ----
 
-type Way = Pick<Purchase, "max" | "link" | "on" | "payee" | "uses" | "anotherPass">;
+type Way = Pick<Purchase, "max" | "maxTotal" | "link" | "on" | "payee" | "uses" | "anotherPass">;
 /** An open pass for this address whose payment has begun. Asked first, so that no second one is bought. */
 export function openPass({ url, id }: At): Pass | undefined {
   const pass = passFor(core.store, url, id);
@@ -196,7 +195,7 @@ const passLock = <T>({ url }: At, work: () => Promise<T>) => core.store.exclusiv
  *  kept apart by the lock, so they never buy two passes and never get one number. */
 export function takeUse(at: At, way: Way, old?: Order, fresh?: Asked & { key: Hex; path: string }) {
   const reserve = () => passLock(at, async (): Promise<{ order: Order; pass: Pass; bought: boolean } | undefined> => {
-    const { max, link, on } = way;
+    const { max, link, on, maxTotal } = way;
     const { shop, file } = passAt(at.url), { store } = core;
     let pass = openPass(at);
     if (!pass && !fresh) return undefined;
@@ -207,7 +206,7 @@ export function takeUse(at: At, way: Way, old?: Order, fresh?: Asked & { key: He
       store.write(file, (pass = { shop, ...fresh!, uses: {} })); // with its key, before the money leaves
     } else await mustAgree(pass, max); // somebody began to pay for it, and nobody knows whether that has arrived
     const bought = !(await core.arrived(pass.bill)), { bill, stamp, key } = pass;
-    const receipt = await payFor({ url: at.url, file }, { bill, key }, { ...(link ? { link } : {}), ...(on && bought ? { on } : {}) });
+    const receipt = await payFor({ url: at.url, file }, { bill, key }, { maxTotal, ...(link ? { link } : {}), ...(on && bought ? { on } : {}) });
     const number = numberFor(pass, at.id)!, request = requestHash(at.asks.method, pass.path + at.url.search, at.asks.body);
     pass.uses[number] = { order: at.id };
     store.write(file, pass);
@@ -330,9 +329,13 @@ export async function quote(address: string, { data, ...expected }: Expected & {
   };
 }
 
-export async function buy(address: string, { data, max, again, link, on, payee, uses, anotherPass }: Purchase = {}) {
+export async function buy(address: string, { data, max, maxTotal, again, link, on, payee, uses, anotherPass }: Purchase = {}) {
   const at = orderAt(address, data), { url, id, file, goods } = at, { store } = core;
   if (max !== undefined) amountOf(max);
+  if (maxTotal !== undefined) {
+    if (max === undefined) throw new Refusal("For buy, give --max for the seller price as well as --max-total. To check a price only, use quote.");
+    if (amountOf(max).symbol !== amountOf(maxTotal).symbol) throw new Refusal("Use the same token for --max and --max-total.");
+  }
   const expected = { payee, uses };
   checkExpected(expected);
   if (anotherPass && payee === undefined) throw new Refusal("To approve another pass, also name the payee.");
@@ -349,7 +352,7 @@ export async function buy(address: string, { data, max, again, link, on, payee, 
       return bought(old);
     }
 
-    const way: Way = { ...expected, anotherPass, ...(max === undefined ? {} : { max }), ...(link ? { link } : {}), ...(on ? { on } : {}) };
+    const way: Way = { ...expected, anotherPass, maxTotal, ...(max === undefined ? {} : { max }), ...(link ? { link } : {}), ...(on ? { on } : {}) };
     const throughPass = async ({ order, bought }: { order: Order; bought: boolean }) => {
       const { bill, done, pass } = await useNow(at, order, send, () => takeUse(at, way, order.old));
       const privacy = [bought ? core.toldBy(bill) : "", passPrivacy(bill)].filter(Boolean).join(" ");
@@ -390,7 +393,7 @@ export async function buy(address: string, { data, max, again, link, on, payee, 
       order = begin(at, { ...asked, key }, max, old);
     } else await mustAgree(order, max);
     const { bill, stamp } = order;
-    const receipt = await payFor(at, order, { ...(link ? { link } : {}), ...(on ? { on } : {}) });
+    const receipt = await payFor(at, order, way);
     const answer = await send(packPayment(receipt, stamp));
     const done = keep(at, bill, receipt.transaction, answer, await goodsIn(at, answer));
     const privacy = core.toldBy(bill);

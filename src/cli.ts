@@ -15,8 +15,8 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
   bill AMOUNT --for TEXT [--days N] [--token T] [--to PAYER] [--number X] [--out FILE]
                                         write and sign a bill, one JSON file without any secret;
                                         with --to only that address can prove it paid
-  pay FILE [--send] [--link] [--out FILE]
-                                        check a bill and show the fee; --send pays it and writes the receipt
+  pay FILE [--max-total "0.04 USDT"] [--send] [--link] [--out FILE]
+                                        show the fee. --send pays and saves the receipt. --max-total includes the fee
   inbox                                 which of your bills are paid
   check FILE [--json]                   check a receipt; needs no wallet
   withdraw AMOUNT ADDRESS [--token T] [--as T] [--send]
@@ -34,8 +34,9 @@ const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay insid
                                         cloudflared, no account needed, a new one with every start
   quote URL [--data TEXT] [--payee ADDRESS] [--uses N]
                                         new signed price only, no wallet, no payment or pass use
-  buy URL [--data TEXT] [--max "0.002 BNB"] [--payee ADDRESS] [--uses N] [--link] [--out FILE] [--again]
-                                        --max caps the price before relay fees. An open pass can be used
+  buy URL [--data TEXT] [--max "0.002 BNB"] [--max-total "0.0021 BNB"] [--payee ADDRESS] [--uses N] [--link] [--out FILE] [--again]
+                                        --max caps the seller price. Add --max-total to cap the whole
+                                        payment including the relay fee. An open pass can be used
                                         even without --max. --again repeats a purchase. --payee checks
                                         the seller and --uses checks the request count, 1 for a single.
                                         With --payee, buying a separate pass from that seller at another
@@ -76,11 +77,12 @@ function showCheck(r: Result): string {
 }
 
 async function main(argv: string[]): Promise<number> {
-  const { values: v, positionals } = parseArgs({
+  const { values: v, positionals, tokens } = parseArgs({
+    tokens: true,
     args: argv,
     allowPositionals: true,
     options: {
-      payee: { type: "string" }, "another-pass": { type: "boolean", default: false },
+      payee: { type: "string" }, "max-total": { type: "string" }, "another-pass": { type: "boolean", default: false },
       send: { type: "boolean", default: false }, waiting: { type: "boolean", default: false }, json: { type: "boolean", default: false }, help: { type: "boolean", short: "h" },
       token: { type: "string", default: "BNB" }, for: { type: "string" }, days: { type: "string" }, number: { type: "string" }, to: { type: "string" }, run: { type: "string" }, uses: { type: "string" }, port: { type: "string", default: "8402" }, data: { type: "string" }, max: { type: "string" }, again: { type: "boolean", default: false }, link: { type: "boolean", default: false }, as: { type: "string" }, minutes: { type: "string", default: "30" }, out: { type: "string" }, type: { type: "string" }, url: { type: "string" }, tunnel: { type: "boolean", default: false },
     },
@@ -98,6 +100,10 @@ async function main(argv: string[]): Promise<number> {
   if (count === undefined) throw new Refusal(`Unknown command "${command}". Try --help.`);
   if (as && command !== "withdraw") throw new Refusal(`--as is for "withdraw" only.`);
   if (args.length !== count) throw new Refusal(`"${command}" takes ${count} argument${count === 1 ? "" : "s"}, got ${args.length}. Try --help.`);
+  const maxTotal = v["max-total"];
+  if (tokens.filter(t => t.kind === "option" && t.name === "max-total").length > 1)
+    throw new Refusal("Give only one --max-total.");
+  if (maxTotal !== undefined && !["pay","buy"].includes(command)) throw new Refusal("--max-total goes with pay or buy.");
   if (v.payee !== undefined && !["quote","buy"].includes(command)) throw new Refusal("--payee goes with quote or buy.");
   if (v["another-pass"] && command !== "buy") throw new Refusal("--another-pass goes with buy.");
   if (command === "quote" && (v.send || v.max !== undefined || v.link || v.out !== undefined || v.again))
@@ -138,7 +144,7 @@ async function main(argv: string[]): Promise<number> {
     }
     case "pay":
       if (v.send) console.error(LABEL_NOTICE);
-      print(await core.pay(core.readJson(args[0]!), v.send, { link: v.link, ...(v.out ? { out: v.out } : {}) }));
+      print(await core.pay(core.readJson(args[0]!), v.send, { maxTotal, link: v.link, ...(v.out ? { out: v.out } : {}) }));
       break;
     case "inbox":
       print(await core.inbox());
@@ -183,7 +189,7 @@ async function main(argv: string[]): Promise<number> {
       print(await (await import("./buy.ts")).quote(args[0]!, { ...expected, data: v.data }));
       return 0;
     case "buy": {
-      const got = await (await import("./buy.ts")).buy(args[0]!, { ...expected, anotherPass: v["another-pass"], ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link,
+      const got = await (await import("./buy.ts")).buy(args[0]!, { ...expected, maxTotal, anotherPass: v["another-pass"], ...(v.data === undefined ? {} : { data: v.data }), ...(v.max ? { max: v.max } : {}), again: v.again, link: v.link,
         on: (s) => { if (s.step === "bill") console.error(s.privacy); } });
       if (v.out && "goods" in got) copyFileSync(got.goods, v.out);
       print(v.out && "goods" in got ? { ...got, text: undefined, goods: v.out } : got);

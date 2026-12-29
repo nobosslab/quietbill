@@ -6,11 +6,13 @@ export interface Limits {
         bill: string;
         day: string;
         fee: string;
+        billTotal?: string;
     };
     USDT?: {
         bill: string;
         day: string;
         fee: string;
+        billTotal?: string;
     };
     /** When present, only these addresses can be paid. */
     payees?: string[];
@@ -45,6 +47,14 @@ export interface Entry {
     /** What others could guess about this payment when it was made. */
     privacy?: string;
 }
+export declare function amountOf(text: string): {
+    value: bigint;
+    symbol: string;
+};
+/** The owner and the caller can each cap the full bill. Neither can raise the other's cap. */
+export declare function billLimit(limits: Limits, symbol: Symbol, maxTotal?: string): bigint | undefined;
+/** One payment, including the relay. The current value of all USDT shares can exceed the nominal price plus fee. */
+export declare function checkBillTotal(symbol: Symbol, cap: bigint | undefined, price: bigint, fee: bigint, debit: bigint): bigint;
 export declare function checkLimits(limits: Limits, ledger: Entry[], p: Pick<Entry, "id" | "to" | "symbol"> & {
     amount: bigint;
     fee: bigint;

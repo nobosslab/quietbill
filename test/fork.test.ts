@@ -179,7 +179,10 @@ test("pay, inbox, check; a second payment is refused", { timeout: 300_000 }, asy
   assert.equal(fork.relayer.relayed, 0, "without --send nothing is paid");
   assert.equal((await good("payee", "inbox")).bills.find((b: Any) => b.number === bill.number).state, "open");
 
-  const paid = await good("payer", "pay", billFile, "--send");
+  await refused(/above the total limit/, "payer", "pay", billFile, "--max-total", "0.005 BNB", "--send");
+  assert.equal(fork.relayer.relayed, 0);
+  const paid = await good("payer", "pay", billFile, "--max-total", shown.total, "--send");
+  assert.equal(paid.checkedTotal, shown.total);
   assert.equal(paid.receiptChecked, true);
   receipt = json(paid.receipt) as Receipt;
   assert.equal(fork.relayer.relayed, 1);
@@ -327,11 +330,20 @@ test("the same in USDT, which the pool keeps as ppUSDT", { timeout: 300_000 }, a
 
 test("a second seller gets a second deposit, joining the two needs a yes, and the owner can ask for company", { timeout: 500_000 }, async () => {
   const wide = { BNB: { bill: "1", day: "1", fee: "0.001" } };
+  const second = await good("unlucky", "bill", "0.002", "--for", "A second seller");
+  const ledger = join(home("payer"), "payments.json"), before = readFileSync(ledger, "utf8");
+  // Only the first seller's deposit has money. The bill fits the spending limit.
   setLimits("payer", wide);
+  await refused(/1 other seller has seen .* Nothing was paid/, "payer", "pay", second.file, "--max-total", "0.003 BNB", "--send");
+  setLimits("payer", { ...wide, oneSellerPerDeposit: true });
+  await refused(/limits.json allows one seller per deposit/, "payer", "pay", second.file, "--max-total", "0.003 BNB", "--link", "--send");
+  assert.equal(readFileSync(ledger, "utf8"), before, "neither refusal records a payment attempt");
+
+  // Give the same order eligible funds and keep the owner's rule on.
   await good("payer", "deposit", "0.02", "--send");
   await fork.approve(await labels("payer"));
-  const second = await good("unlucky", "bill", "0.002", "--for", "A second seller");
-  const apart = await good("payer", "pay", second.file, "--send");
+  const apart = await good("payer", "pay", second.file, "--max-total", "0.003 BNB", "--send");
+  setLimits("payer", wide);
   assert.match(apart.privacy, /nobody else has put in BNB: .* No seller has seen the deposit it comes from/);
   assert.notEqual((json(apart.receipt) as Receipt).notes[0]!.label, receipt.notes[0]!.label, "though the first deposit had enough left");
 
@@ -384,7 +396,11 @@ test("an agent does it over MCP", { timeout: 300_000 }, async () => {
   assert.match(first.relayerFee, /BNB/);
   assert.equal((await payer.use("pay", { bill: made.bill, confirm: "true" })).structuredContent.paid, false, "only a real true counts");
   assert.equal(fork.relayer.relayed, relayed);
-  const paid = (await payer.use("pay", { bill: made.bill, confirm: true })).structuredContent;
+  const stopped = await payer.use("pay", {bill: made.bill, confirm: true, maxTotal: "0.001 BNB"});
+  assert(stopped.isError);
+  assert.match(stopped.content[0].text, /total limit/);
+  assert.equal(fork.relayer.relayed, relayed);
+  const paid = (await payer.use("pay", { bill: made.bill, confirm: true, maxTotal: first.total })).structuredContent;
   assert.equal(paid.paid, true);
   assert.equal(fork.relayer.relayed, relayed + 1);
   assert.equal((await payer.use("check", { file: paid.receipt })).structuredContent.ok, true);
@@ -421,7 +437,9 @@ test("a command is sold over http, bought once, and a buyer who paid and vanishe
   assert.equal(terms.paid, false);
   assert.match(terms.relayerFee, /BNB/);
   await refused(/you agreed to 0.0009 BNB/, "payer", "buy", url, "--data", "hello", "--max", "0.0009 BNB");
-  const got = await good("payer", "buy", url, "--data", "hello", "--max", "0.001 BNB");
+  await refused(/above the total limit/, "payer", "buy", url, "--data", "hello", "--max", "0.001 BNB", "--max-total", "0.001 BNB");
+  assert.equal(fork.relayer.relayed, relayed);
+  const got = await good("payer", "buy", url, "--data", "hello", "--max", "0.001 BNB", "--max-total", terms.total);
   assert.equal(got.text, "HELLO");
   assert.match((await good("payer", "buy", url, "--data", "hello")).note, /nothing new was paid/);
   assert.equal(fork.relayer.relayed, relayed + 1);
@@ -505,6 +523,7 @@ test("a pass is paid once, and four commands use it at a shop of two processes",
     assert.deepEqual([q.price, q.paid, q.passUsed, q.boundToRequestKey], ["0.001 BNB", false, false, true]);
     await refused(/bill covers/, "payer", "buy", at, "--data", "one", "--max", "0.001 BNB", "--uses", "1");
     await refused(/quote checks a price only/, "visitor", "quote", at, "--max", "0.001 BNB");
+    await refused(/above the total limit/, "payer", "buy", at, "--data", "one", "--max", "0.001 BNB", "--max-total", "0.001 BNB", "--uses", "4");
     const first = await good("payer", "buy", at, "--data", "one", "--max", "0.001 BNB", "--payee", q.payee, "--uses", "4");
     assert.deepEqual([first.text, first.pass.split(".")[0]], ["ONE", "Pass: 1 of 4 used"]);
     const again = await good("payer", "quote", at, "--data", "two", "--payee", q.payee, "--uses", "4");

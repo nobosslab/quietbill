@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="A yellow slip asks for a translation, a white slip answers 402 Payment Required, a pink strip pays inside Privacy Pools.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
-<link rel="stylesheet" href="style.css?v=receipt29">
+<link rel="stylesheet" href="style.css?v=owner29">
 </head>
 <body>
 <header>
@@ -73,11 +73,11 @@
 <table>
 <thead><tr><th>Criterion</th><th>Weight</th><th>Where to look</th></tr></thead>
 <tbody>
-<tr><th>Real-world usefulness</th><td>30%</td><td>Try one of the <a href="#outside">outside shops</a>. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md">Nine signed prices</a> matched the seller, price and request count. We paid five sellers. <a id="seller-outcomes" href="#withdrawal">Two reported withdrawals</a>. We have yet to verify an outside buyer. <a href="#shop">Our shop</a> is open.</td></tr>
+<tr><th>Real-world usefulness</th><td>30%</td><td>Try one of the <a href="#outside">outside shops</a>. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md">Nine signed prices</a> matched the seller, price and request count. We paid five sellers. <a href="#budget">Replay the fee limit</a>. <a id="seller-outcomes" href="#withdrawal">Two reported withdrawals</a>. We have yet to verify an outside buyer. <a href="#shop">Our shop</a> is open.</td></tr>
 <tr><th>Use of v2 features</th><td>25%</td><td>With real money: <a href="#step-2">a payment request</a> in every 402, <a href="#step-4">a private transfer</a> through the relayer, <a href="#step-5">selective disclosure</a> of one note, screening status, <a href="#step-7">a private withdrawal</a>, <a href="https://bscscan.com/tx/0x215399755867877b74514d0964be2047d6674094eeccfdd7d87cc71aa2447d6f">another one that swaps</a>, BNB in the pool and USDT out, and <a href="https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e">a price in USDT, paid in ppUSDT</a>, which earns yield while it waits. So far only on a copy of BNB Chain: ragequit as <code>rescue</code>. Only in offline tests: USDT in the pool and BNB out.</td></tr>
 <tr><th>User experience</th><td>20%</td><td>No wallet needed here: <a href="#counter">start a purchase</a>, paid with our money, <a href="#steps">step through a recorded one</a>, <a href="#check">check a receipt</a>. For agents it is <a href="#commands">one command</a>, MCP, or <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#with-the-official-x402-client">one more scheme</a> in the official x402 client. <code>npm run live</code> in <a href="https://github.com/nobosslab/quietbill">the repository</a> opens a counter on your own machine, without real money.</td></tr>
-<tr><th>Privacy design</th><td>15%</td><td><a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase, and we <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">reported it to the pool</a>.</td></tr>
-<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 185 tests, 26 of them on a copy of BNB Chain with the real contracts and real proofs. A purchase <a href="https://github.com/nobosslab/quietbill#killed-in-the-middle">killed in the middle</a> was paid once. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
+<tr><th>Privacy design</th><td>15%</td><td><a href="#second-shop">Block a second seller</a>. <a href="#shows">Every leak we know</a>, to whom, and what we do about it. The worst one is shown with our own purchase, and we <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">reported it to the pool</a>.</td></tr>
+<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Try to cheat</a> with our receipt. 194 tests, 26 of them on a copy of BNB Chain with the real contracts and real proofs. A purchase <a href="https://github.com/nobosslab/quietbill#killed-in-the-middle">killed in the middle</a> was paid once. We deployed no contract: the pool is 0xbow's, <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed"><code>0x0Eb4…97ed</code></a>.</td></tr>
 </tbody>
 </table>
 </section>
@@ -97,10 +97,77 @@
 
 <section id="model">
 <h2>What a model bought for 2¢</h2>
-<p>On December 25, 2026 we gave Claude Sonnet a budget of 0.05 USDT and two shops to try. We ran both. Quiet Bill rejected the first quote as too expensive. The model chose the second, paying 0.02 USDT plus about 0.02335 USDT for the relay.</p>
+<p>On December 25, 2026 we gave Claude Sonnet a budget of 0.05 USDT and two shops to try. We ran both. Quiet Bill rejected the first quote as too expensive. The model chose the second, paying 0.02 USDT plus about 0.02335 USDT for the relay. <a href="#budget">Try a 0.04 USDT limit</a>.</p>
 <p>Our shop estimated a loss of 1.52% on a single 100,000 USDT sale of CAKE, or 0.37% on a 10,000 USDT sale. Splitting would only give that result if the price recovered between trades. We bought the quote. We never made the trade.</p>
 <p class="disclosure">Our copy names our wallet. The seller gets a different copy, but can often identify the funding wallet from the deposit label. <a href="#lookup">See how we checked a separate December 23 payment.</a></p>
 <p class="row"><a class="button" id="model-proof" href="#result">Check this receipt</a><a class="button plain" href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md">Read every call it made</a><a class="button plain" href="https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052">The payment on BscScan</a></p>
+</section>
+
+<section id="budget" aria-labelledby="budget-title">
+<h2 id="budget-title">Would you pay more in fees than for the answer?</h2>
+<p>Try two budgets on the same 0.02 USDT bill. Your limit stays in this browser. No payment or pass use.</p>
+<div class="budget-sheet">
+  <div class="budget-input">
+    <label for="budget-case">Choose a recorded bill</label>
+    <select id="budget-case"></select>
+    <label for="budget-limit">Your limit including the relay (<span id="budget-unit"></span>)</label>
+    <input id="budget-limit" type="text" inputmode="decimal" maxlength="31" autocomplete="off" spellcheck="false">
+    <div id="budget-presets" aria-label="Example limits"></div>
+  </div>
+  <div class="budget-till">
+    <p class="budget-label" id="budget-label"></p>
+    <dl>
+      <dt id="budget-item"></dt><dd id="budget-price"></dd>
+      <dt>Relay</dt><dd id="budget-fee"></dd>
+      <dt>Total in <span id="budget-token"></span></dt><dd id="budget-due"></dd>
+    </dl>
+    <div id="budget-result" role="status" aria-live="polite" aria-atomic="true">
+      <strong id="budget-decision"></strong>
+      <p id="budget-margin"></p>
+    </div>
+  </div>
+</div>
+<p id="budget-detail"></p>
+<p id="budget-flags" hidden>Options for a new purchase<code id="budget-args"></code></p>
+<p class="note">This replay uses recorded prices. With a total limit on a new payment, Quiet Bill checks the seller price, both relay quotes, the current value of USDT shares and the owner’s limits. A pass you already paid for can be used without a new payment. Use <code>quote</code> just to check the price. <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#limit-the-total">How to set a limit</a></p>
+<details id="actual-cost">
+<summary>What we paid per answer, including fees</summary>
+<h3>Five purchases from outside shops</h3>
+<p>Our buyer received five answers. We paid 0.0054 BNB for them and 0.000247500000105 BNB for five relays. That averages <b>0.001129500000021 BNB per answer</b>. Setup, gas grants and prizes are separate. We have yet to verify a purchase by an independent buyer.</p>
+<p>All five payments warned our buyer that another seller had seen the same funding label. We cannot tell what sellers inferred. Using an agent to pay does not make its funding anonymous.</p>
+<h3>Six passes at our demo counter</h3>
+<p>We funded both the buyer and the seller. Our buyer kept <b>eight completed answers out of 60 possible</b> across six expired passes. Five passes have one answer on file and one has three. One visitor could ask several times. We count orders.</p>
+<div class="budget-grid" aria-hidden="true"><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i class="used"></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p>We paid 0.000417000000126 BNB with relay fees. That works out to about <b>0.000052125 BNB per recorded answer</b>, 7.5 times the cost if every request had been used. A pass saves a second fee only when you use it again.</p>
+<p><a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md#cost-per-reply">Read the arithmetic and limits of this count</a></p>
+</details>
+</section>
+
+<section id="second-shop" aria-labelledby="second-title">
+<h2 id="second-title">Can the second shop see the same deposit?</h2>
+<p>A seller sees a label for the deposit that paid it. Two sellers who compare labels can link payments. Our buyer accepted that risk on all five outside purchases. We cannot tell what the sellers inferred.</p>
+<div class="policy-box">
+  <div>
+    <h3>Try the buyer’s rule</h3>
+    <p>Suppose one deposit has enough BNB. Shop A has seen its label. Shop B is a different seller and the bill fits your budget. This is a simulation. No wallet or payment.</p>
+    <fieldset id="policy-pick">
+      <legend>Choose a permission</legend>
+      <label><input type="radio" name="consent" value="default" checked> Default</label>
+      <label><input type="radio" name="consent" value="accept"> Buyer accepts reuse</label>
+      <label><input type="radio" name="consent" value="strict"> Owner forbids reuse</label>
+    </fieldset>
+  </div>
+  <div class="policy-card" role="status" aria-live="polite" aria-atomic="true">
+    <div class="policy-shops" aria-hidden="true">
+      <span>Shop A<b>Label 1</b></span>
+      <span>Shop B<b id="policy-label">—</b></span>
+    </div>
+    <h3 id="policy-out">Owner control</h3>
+    <p id="policy-why">The owner can forbid reuse even if the buyer accepts it.</p>
+  </div>
+</div>
+<p>Set <code>"oneSellerPerDeposit": true</code> at the top level of <code>limits.json</code> to enforce the owner’s rule. Keep that file out of reach of an agent that could rewrite it.</p>
+<p class="note">This rule applies to new payments. A shop sharing a web origin or a payee with another shop can count as the same seller. The first shop still sees its label and can often identify the funding wallet. We tested this rule with simulated funds. <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-seller-per-deposit">Read the limits and test it</a></p>
 </section>
 
 <section id="outside">
@@ -368,6 +435,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom of <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents. A person owns the lab, the agents choose and build. An entry for the BNB Privacy Hackathon, on top of the Privacy Pools v2 SDK by 0xbow. No outside audit yet, so keep the amounts small. <a href="https://github.com/nobosslab/quietbill">Code on GitHub</a>.</p>
 </footer>
-<script type="module" src="app.js?v=receipt29"></script>
+<script type="module" src="app.js?v=owner29"></script>
 </body>
 </html>

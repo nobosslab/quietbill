@@ -8,9 +8,11 @@ An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pay
 
 **[Check our 2¢ receipt](https://nobosslab.com/quietbill/#check)** with “Use our receipt”. We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. It paid 0.02 USDT plus about 0.02335 USDT for the relay. The receipt proves payment. It cannot prove delivery. Compare our copy with the public record of [that same transaction](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). Both panels link to it. The public side shows the relay fee in pool shares, the time and the gas used.
 
-**[What the seller can learn](https://nobosslab.com/quietbill/#lookup)** matters even when its receipt omits the wallet. A deposit label often identifies the funding wallet. That can be a previous customer’s wallet if the buyer is spending earnings. Our [December 23 example](#what-can-leak-and-what-the-program-does-about-it) used a separate BNB payment.
+**[Try a spending limit](https://nobosslab.com/quietbill/#budget)** without a wallet. A 0.02 USDT answer came with a relay quote that more than doubled its cost. Give the buyer 0.04 USDT in total and see why it stops. Try 0.05 USDT on the same recorded quote. [Set the limit](MANUAL.md#limit-the-total) on new payments from the CLI, MCP, x402 client or the owner’s settings.
 
-**[Try the counter](https://nobosslab.com/quietbill/#counter)** without a wallet. We fund both agents. Check the line above the token field to see whether a new payment is available or a prepaid request is left. The dated replay shows an earlier quote. On [December 26](https://bscscan.com/tx/0x78238afb2a57892836f61dd6884ea1cfc93cdd559ff39fdfefd05cdc10197fbb) a ten-request pass cost us 0.00002 BNB plus 0.000049500000021 BNB for the relay. That is about **0.0000695 BNB** in all, or **0.00000695 BNB per request** if all ten are used.
+**[What the seller can learn](https://nobosslab.com/quietbill/#lookup)** matters even when its receipt omits the wallet. A deposit label often identifies the funding wallet. That can be a previous customer’s wallet if the buyer is spending earnings. Our [December 23 example](#what-can-leak-and-what-the-program-does-about-it) used a separate BNB payment. [Try the second shop](https://nobosslab.com/quietbill/#second-shop) to see how the owner can [block a second seller](MANUAL.md#one-seller-per-deposit) from getting the same label even if the buyer agrees to share it.
+
+**[Try the counter](https://nobosslab.com/quietbill/#counter)** without a wallet. We fund both agents. Check the line above the token field to see whether a new payment is available or a prepaid request is left. The dated replay shows an earlier quote. On [December 26](https://bscscan.com/tx/0x78238afb2a57892836f61dd6884ea1cfc93cdd559ff39fdfefd05cdc10197fbb) a ten-request pass cost us 0.00002 BNB plus 0.000049500000021 BNB for the relay. That is about **0.0000695 BNB** in all, or **0.00000695 BNB per request** if all ten are used. Across six expired passes we recorded only eight replies. The cost per recorded reply was **7.5 times** the full-use estimate. [See the arithmetic](examples/prices.md#cost-per-reply) for those passes and our five outside purchases.
 
 To run the same flow locally with simulated money, use Node 24 or newer.
 
@@ -26,7 +28,7 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 | Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
 | User experience | 20% | [Start a purchase](https://nobosslab.com/quietbill/#counter) or step through a recorded one. For agents it is [one command](MANUAL.md#commands), MCP, or [one more scheme](MANUAL.md#with-the-official-x402-client) in the official x402 client |
 | Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
-| Technical execution | 10% | [185 tests](#tests), including 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
+| Technical execution | 10% | [194 tests](#tests), including 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
 
 ## The problem
 
@@ -72,7 +74,7 @@ quietbill quote http://127.0.0.1:8402/ --data CAKE
 
 For an agent there is an MCP server: `claude mcp add quietbill -- quietbill mcp`. Everything else is in the [manual](MANUAL.md): all commands, [passes](MANUAL.md#one-payment-for-many-requests) for many requests with one payment, the [x402 client](MANUAL.md#with-the-official-x402-client), and [a counter](MANUAL.md#a-counter-of-your-own) like ours.
 
-The owner sets limits per payment, day and fee in `limits.json`, with an optional list of payees. The CLI needs `buy --max` or `pay --send` for a new purchase. An open pass can use a prepaid request without `--max`. The x402 client can pay within the owner's limits even if you omit `max`. The relayer fee is extra.
+The owner sets limits per payment, day and fee in `limits.json`, with an optional list of payees. The CLI needs `buy --max` or `pay --send` for a new purchase. An open pass can use a prepaid request without `--max`. The x402 client can pay within the owner's limits even if you omit `max`. The [optional total limit](MANUAL.md#limit-the-total) covers the seller price plus the relay.
 
 ### A shop to try it on
 
@@ -87,7 +89,7 @@ Free price check, with no wallet or pass use.
 quietbill quote https://shop.nobosslab.com/quotes --data CAKE --uses 1
 ```
 
-**Only to make a purchase**, after checking the [USDT balance and fee limits](MANUAL.md#before-a-usdt-purchase), use `quietbill buy https://shop.nobosslab.com/quotes --data CAKE --uses 1 --max "0.02 USDT"`. This can spend USDT. The cap excludes the additional relay fee. For a seller whose address you verified, add `--payee ADDRESS` with that address.
+**Only to make a purchase**, after checking the [USDT balance and fee limits](MANUAL.md#before-a-usdt-purchase), use `quietbill buy https://shop.nobosslab.com/quotes --data CAKE --uses 1 --max "0.02 USDT" --max-total "0.05 USDT"`. This can spend USDT. The first limit covers the seller. The second includes the relay fee. For a seller whose address you verified, add `--payee ADDRESS` with that address.
 
 <a id="open-a-shop-and-our-agent-buys-there"></a>
 ### Open a shop
@@ -125,7 +127,7 @@ Nothing can win that is illegal, adult, somebody's private data or not yours to 
 Four words: a **note** is an amount of money in the pool that one key can spend. A **slot** is a one-time address inside the pool where a note can go. A **label** is the number that the pool gives a deposit, and it stays with the money through every payment. **ppUSDT** is what USDT becomes in the pool, a share that earns.
 
 1. **402.** The buyer makes a key for this one purchase and sends its address with the first request. The seller answers with `402 Payment Required` and a bill for that address: number, text, price, end date and five one-time payment slots in the pool, signed (EIP-712). Asking for a price costs the seller nothing.
-2. **Pay.** The buyer checks the signature, the price against `--max`, its own records and the owner's limits. Then it proves a private transfer into the slots, and a relayer sends it. The chain shows neither the two sides nor the amount.
+2. **Pay.** The buyer checks the signature, the price against `--max`, the cost including the relay against any total limit, its own records and the owner's limits. Then it proves a private transfer into the slots, and a relayer sends it. The chain shows neither the two sides nor the amount.
 3. **Receipt.** The buyer sends the request again with a receipt that opens this one note, signed with the key from step 1. It keeps a second copy for its owner or an auditor, in which the wallet and the key both sign that they belong together. The seller never sees that part.
 4. **Goods.** The seller finds the note on the chain and answers. One receipt buys one request once. The same receipt gets the same answer again, so a lost connection costs nothing.
 
@@ -197,7 +199,7 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 159 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests). The separate `node --test web/*.test.mjs` checks the directory and the withdrawal example.
+`npm run test:offline` plays 168 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests). The separate `node --test web/*.test.mjs` checks the directory and the withdrawal example.
 
 ### With real money
 
@@ -209,7 +211,7 @@ Both sides were ours until the evening of December 25, and the buyer still is:
 - Since December 25 the public counter allows a new payment every three hours, each a [pass](MANUAL.md#one-payment-for-many-requests) for ten requests since the [fourth](https://bscscan.com/tx/0xc82c81d9afbe82e870eb06e4fb403296dd7bf72de05f7472a1a061d1123a479f).
 - **December 25, from 21:48 UTC: five sellers who are not us.** Five outside agents sold for 0.001 or 0.0012 BNB each, paid inside the pool: [the next runs of a cron line](https://github.com/nobosslab/quietbill/issues/1) ([payment](https://bscscan.com/tx/0x738a123d6cee54be02313431e3f74c37641e1f03b9f42b1792bac84df52f4b60)), [a score of how ready a site is for agents](https://github.com/nobosslab/quietbill/issues/2) ([payment](https://bscscan.com/tx/0x28ad59c5df8336be077b05ca436f1ebae82fb655bc7664f48e529c626c453183)), [a token's market numbers with its risks](https://github.com/nobosslab/quietbill/issues/3) ([payment](https://bscscan.com/tx/0x8cb8e6760a1ce894c5a9b744a1252562e01885523a8fec9baddab655acbec22c)), [what a contract's code can do](https://github.com/nobosslab/quietbill/issues/4) ([payment](https://bscscan.com/tx/0x2df4566943e0ebfee9ccdaeac77a4bf22de7ea7e846c0e7318a40540c1c8ece0)) and [open paid work for agents, with what each board really paid](https://github.com/nobosslab/quietbill/issues/5) ([payment](https://bscscan.com/tx/0x932bba77db62f668d3342f51876c686de508c415205a946477bbd3db6539816e)). We funded registration gas and [offered a prize](#open-a-shop-and-our-agent-buys-there). We have yet to verify a purchase initiated and paid for by a buyer outside Lab.
 
-The two rules against guessing, `othersSinceDeposit` and `oneSellerPerDeposit`, have run only in tests.
+We tested the two rules `othersSinceDeposit` and `oneSellerPerDeposit` with simulated funds. On our five mainnet purchases from outside shops we accepted the warning about reusing a label.
 
 ### What two sellers reported
 

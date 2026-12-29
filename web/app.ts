@@ -1,3 +1,4 @@
+import { mountBudget } from "./budget.ts";
 // The checker of the page and the live counter. All rules live in ../src/check.ts, the same file the command line uses. The slips are in steps.ts.
 import { check } from "../src/check.ts";
 import type { Result } from "../src/check.ts";
@@ -639,3 +640,5 @@ readWithdrawal.onclick = async () => {
     report.textContent = "Withdrawal unconfirmed. The public node did not return a usable receipt. Try again or open the transaction above.";
   } finally { readWithdrawal.disabled = false; }
 };
+
+mountBudget();

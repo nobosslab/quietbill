@@ -14,8 +14,8 @@ import { CHAIN_ID, TOKENS } from "./chain.ts";
 import { askedIn, entriesIn, onlyPayment, packPayment, pathIn, PAYER, PAYMENT, payloadOf, receiptFrom, REQUIRED, SCHEME, sha256 } from "./x402.ts";
 
 type Fetch = typeof globalThis.fetch;
-/** `max` is the highest price, as in `buy`. Without it the owner's limits.json is the only limit, and without that file nothing is paid. */
-export interface Options extends Pick<Purchase, "max" | "link" | "on"> {
+/** `max` caps the price, `maxTotal` includes the relay. The owner's limits.json always applies. */
+export interface Options extends Pick<Purchase, "max" | "maxTotal" | "link" | "on"> {
   /** Sends the requests, default the one of Node. */
   fetch?: Fetch;
 }
@@ -36,10 +36,12 @@ function orderOf({ url, method, headers }: Request, body: Buffer): At {
   return { ...orderAt(url, body.toString("base64"), method), asks: { method, body: sha256(body) } };
 }
 
-export function quietbill({ max, link, on, fetch }: Options = {}) {
+export function quietbill({ max, maxTotal, link, on, fetch }: Options = {}) {
   mustBeProxied();
   const most = max === undefined ? undefined : amountOf(max), send: Fetch = fetch ?? ((...a) => globalThis.fetch(...a));
-  const how = { ...(link ? { link } : {}), ...(on ? { on } : {}) }, way = { ...how, ...(max === undefined ? {} : { max }) };
+  if (maxTotal !== undefined && most && amountOf(maxTotal).symbol !== most.symbol) throw new Refusal("Use the same token for max and maxTotal.");
+  if (maxTotal !== undefined && !most) amountOf(maxTotal);
+  const how = { maxTotal, ...(link ? { link } : {}), ...(on ? { on } : {}) }, way = { ...how, ...(max === undefined ? {} : { max }) };
   /** By the signature of a bill: the order it came for, the key we made for it and when we began to ask, or why it cannot be paid. */
   const asked = new Map<string, (At & { since: number; once: ReturnType<typeof newKey>; path: string }) | Refusal>();
   // Not answer.clone(): reading only a part of a copy, as with goods that are too large, would wait for ever.

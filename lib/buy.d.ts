@@ -16,6 +16,8 @@ export interface Purchase extends Expected {
     data?: string;
     /** The highest price the buyer agrees to, with the token: "0.002 BNB". The relayer's fee comes on top, within limits.json. Without it nothing is paid. */
     max?: string;
+    /** A separate ceiling for a new payment, including its relay. A pass counts at its full price. */
+    maxTotal?: string;
     /** The same request was bought before: buy it anew, not show the old goods. */
     again?: boolean;
     /** Pay also when that tells the seller something about other purchases, see `pickFor` in limits.ts. */
@@ -50,10 +52,7 @@ interface Order extends Asked {
 }
 /** The longest wait for paid goods. A shop works five minutes at most. */
 export declare const PATIENCE = 330000;
-export declare function amountOf(text: string): {
-    value: bigint;
-    symbol: string;
-};
+export { amountOf } from "./limits.ts";
 /** A key for one purchase. Its address goes out with the first request. */
 export declare function newKey(): {
     key: Hex;
@@ -95,7 +94,7 @@ export declare function begin(at: At, asked: Asked & {
 /** An order that was begun and has not arrived goes on only for somebody who agrees to its price. */
 export declare function mustAgree({ bill }: Asked, max: string | undefined): Promise<void>;
 /** Pays an order, or goes on with it. The receipt that comes back is the one for the seller, ours lies in the folder. */
-export declare function payFor({ url, file }: Pick<At, "url" | "file">, { bill, key, old }: Order, { link, on }: Pick<Purchase, "link" | "on">): Promise<Receipt>;
+export declare function payFor({ url, file }: Pick<At, "url" | "file">, { bill, key, old }: Order, { link, on, maxTotal }: Pick<Purchase, "link" | "on" | "maxTotal">): Promise<Receipt>;
 export declare const silent: ({ url, paid }: At, e: Error, payment: boolean) => Refusal;
 /** What was paid for, read to the end. */
 export declare function goodsIn({ url, paid }: At, answer: Response): Promise<Buffer>;
@@ -104,7 +103,7 @@ export declare function keep({ file, goods }: At, bill: Bill, transaction: strin
     type: string;
     at: string;
 };
-type Way = Pick<Purchase, "max" | "link" | "on" | "payee" | "uses" | "anotherPass">;
+type Way = Pick<Purchase, "max" | "maxTotal" | "link" | "on" | "payee" | "uses" | "anotherPass">;
 /** An open pass for this address whose payment has begun. Asked first, so that no second one is bought. */
 export declare function openPass({ url, id }: At): Pass | undefined;
 /** Gives the order a number of the open pass. When there is none, `fresh` is bought first, and without it nothing happens. Two orders at once are
@@ -150,7 +149,7 @@ export declare function quote(address: string, { data, ...expected }?: Expected 
     validUntil: string;
     paid: false;
 }>;
-export declare function buy(address: string, { data, max, again, link, on, payee, uses, anotherPass }?: Purchase): Promise<{
+export declare function buy(address: string, { data, max, maxTotal, again, link, on, payee, uses, anotherPass }?: Purchase): Promise<{
     size: string;
     type: string;
     goods: string;
@@ -235,10 +234,12 @@ export declare function buy(address: string, { data, max, again, link, on, payee
     pass?: string | undefined;
     needsLink?: string | undefined;
     warning: string;
+    privacy: string;
+    checkedTotal?: string | undefined;
+    totalLimit?: string | undefined;
     amount: string;
     relayerFee: string;
     total: string;
-    privacy: string;
     number: string;
     text: string;
     price: string;
@@ -251,10 +252,12 @@ export declare function buy(address: string, { data, max, again, link, on, payee
     transaction: string;
     receipt: string;
     receiptChecked: boolean;
+    privacy: string;
+    checkedTotal?: string | undefined;
+    totalLimit?: string | undefined;
     amount: string;
     relayerFee: string;
     total: string;
-    privacy: string;
     number: string;
     text: string;
     price: string;
@@ -283,4 +286,3 @@ export declare function buy(address: string, { data, max, again, link, on, payee
     receipt: string;
     paid: boolean;
 }>;
-export {};

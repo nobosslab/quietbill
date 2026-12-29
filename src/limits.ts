@@ -6,8 +6,8 @@ import type { PaidNote } from "./bill.ts";
 import type { Symbol } from "./chain.ts";
 
 export interface Limits {
-  BNB?: { bill: string; day: string; fee: string };
-  USDT?: { bill: string; day: string; fee: string };
+  BNB?: { bill: string; day: string; fee: string; billTotal?: string };
+  USDT?: { bill: string; day: string; fee: string; billTotal?: string };
   /** When present, only these addresses can be paid. */
   payees?: string[];
   /** So many others must have put in the same token since the last deposit of this wallet, before anything is paid. 0 or absent: no such rule. */
@@ -54,6 +54,34 @@ const DAY = 86_400;
 function money(v: unknown, name: string): bigint {
   if (typeof v !== "string" || !/^\d+(\.\d{1,18})?$/.test(v)) throw new Refusal(`limits.json: ${name} must be a number in quotes, like "0.01".`);
   return parseUnits(v, 18);
+}
+
+export function amountOf(text: string): { value: bigint; symbol: string } {
+  const [, value, symbol] = /^(\d+(?:\.\d{1,18})?) (BNB|USDT)$/.exec(typeof text === "string" ? text.trim() : "") ?? [];
+  if (!value || !symbol) throw new Refusal('The most you agree to pay needs a token, like "0.002 BNB" or "3 USDT".');
+  return { value: parseUnits(value, 18), symbol };
+}
+
+/** The owner and the caller can each cap the full bill. Neither can raise the other's cap. */
+export function billLimit(limits: Limits, symbol: Symbol, maxTotal?: string): bigint | undefined {
+  const configured = limits[symbol]?.billTotal;
+  const owner = configured === undefined ? undefined : money(configured, symbol + ".billTotal");
+  if (maxTotal === undefined) return owner;
+  const caller = amountOf(maxTotal);
+  if (caller.symbol !== symbol) throw new Refusal("The total limit must use the bill's token, " + symbol + ".");
+  return owner === undefined || caller.value < owner ? caller.value : owner;
+}
+
+/** One payment, including the relay. The current value of all USDT shares can exceed the nominal price plus fee. */
+export function checkBillTotal(symbol: Symbol, cap: bigint | undefined, price: bigint, fee: bigint, debit: bigint) {
+  const quoted = price + fee;
+  const cost = quoted > debit ? quoted : debit;
+  if (cap !== undefined && cost > cap) {
+    const say = (n: bigint) => formatUnits(n, 18) + " " + symbol;
+    const source = debit > quoted ? "Current value of all shares" : "Price plus relay";
+    throw new Refusal(source + " is " + say(cost) + ", above the total limit of " + say(cap) + ". No new payment sent.");
+  }
+  return cost;
 }
 
 export function checkLimits(limits: Limits, ledger: Entry[], p: Pick<Entry, "id" | "to" | "symbol"> & { amount: bigint; fee: bigint }, now: number, own?: Address) {

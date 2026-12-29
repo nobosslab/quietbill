@@ -15,9 +15,9 @@ Needs Node 24 or newer. `npm install -g github:nobosslab/quietbill` brings the c
 | `status` | what can be spent, what needs wallet registration, what still waits for the pool's screening, how many others have put in money since your last deposit, how many sellers have seen each deposit, and which passes are open |
 | `sell PRICE --for TEXT --run COMMAND [--uses N] [--days N] [--port N] [--minutes N] [--token USDT] [--type T] [--url U \| --tunnel]` | sells what a command prints. `--type` is its content type, `--url` the public address when a web server or a tunnel stands in front: the shop asks it for a price and says whether its own bill comes back. `--tunnel` starts `cloudflared`, which has to be installed, and gets such an address without an account, a new one with every start. With `--uses` one payment of PRICE is a [pass](#one-payment-for-many-requests) for N requests. The request body goes to its standard input. It listens on this machine only: put a web server with https and a request limit in front, one that lets headers of 8 kB pass. A bill names the shop by text and command: when you change one of them, bills that are paid but not collected yet are refused |
 | `quote URL [--data TEXT] [--payee ADDRESS] [--uses N]` | [Checks a signed price](#check-a-price). No payment or pass use. No wallet needed. |
-| `buy URL [--data TEXT] [--max "0.002 BNB"] [--payee ADDRESS] [--uses N] [--link] [--out FILE] [--again] [--another-pass]` | buys. `--max` caps the price before the relay fee. Without it there is no new payment. An open pass for this address can still be used. The same command again goes on where it stopped, or shows the goods bought before. `--again` buys anew, and the new goods take the place of the old ones. `--link` pays also when the seller could then link you to other purchases, see [what can leak](README.md#what-can-leak-and-what-the-program-does-about-it) |
+| `buy URL [--data TEXT] [--max "0.002 BNB"] [--max-total "0.00205 BNB"] [--payee ADDRESS] [--uses N] [--link] [--out FILE] [--again] [--another-pass]` | buys. `--max` caps the price before the relay fee. [`--max-total`](#limit-the-total) caps the sum. Without `--max` there is no new payment. An open pass for this address can still be used. The same command again goes on where it stopped, or shows the goods bought before. `--again` buys anew, and the new goods take the place of the old ones. `--link` pays also when the seller could then link you to other purchases, see [what can leak](README.md#what-can-leak-and-what-the-program-does-about-it) |
 | `bill AMOUNT --for TEXT [--days N] [--to PAYER] [--token USDT] [--out FILE]` | writes and signs a bill |
-| `pay FILE [--send] [--link]` | checks the bill, shows the fee and what others could guess; `--send` pays |
+| `pay FILE [--send] [--link] [--max-total "0.05 USDT"]` | checks the bill, shows the fee and what others could guess; `--send` pays |
 | `inbox` | which of my bills are paid. A registered wallet can [spend approved payments](README.md#open-a-shop) or take them out. An unregistered wallet can receive them first. For a received bill, `canSpend` means the wallet is registered and every original payment note is active. Use `status` for the balance after spending |
 | `check FILE` | checks a receipt |
 | `withdraw AMOUNT ADDRESS [--token USDT] [--as USDT\|BNB] [--send]` | takes money out to any address, through the relayer. Its fee comes on top. With `--as USDT` BNB arrives as USDT, with `--token USDT --as BNB` the other way round, in one transaction. Then the fee comes out of AMOUNT, and about 0.3% arrives in the old coin. LI.FI finds the exchange, takes 0.25% and learns the address, the amount, the time and your internet address, also without `--send`. We have nothing to do with LI.FI, and [its terms](https://li.fi/legal/terms-and-conditions) exclude US citizens, everybody in the USA and people under sanctions. If LI.FI promises over 3% less than PancakeSwap would give, nothing is sent. Only BNB to USDT has run with real money |
@@ -36,6 +36,24 @@ An agent with a shell under the same user could change `limits.json` or read the
 The first proof downloads its circuit (about 20 MB for a payment) and compares it with the checksum in the SDK.
 
 
+## One seller per deposit
+
+A seller gets a deposit label with a payment. If two sellers see the same label, they can link the payments. Our buyer accepted that risk on [five outside orders](examples/prices.md#cost-per-reply). A seller can often identify the wallet that funded its deposit even with just one label.
+
+[Try the second shop](https://nobosslab.com/quietbill/#second-shop). In this simulation there is enough in the buyer's only deposit for the new bill, and another seller has already seen that deposit.
+
+| Buyer and owner | What happens on a new payment |
+| --- | --- |
+| Default | The buyer stops and tells you about the other seller. |
+| Buyer accepts reuse with `--link` or MCP `link: true` | This check lets the buyer share the label. Other limits still apply. |
+| Owner sets `"oneSellerPerDeposit": true` | The buyer stops even with that permission. No eligible funds remain in the example. |
+
+Set the rule at the **top level** of the owner's `limits.json`, alongside `BNB` and `USDT`. Keep the rest of the file. The default is false. Use `quietbill status --json` to check `rules.oneSellerPerDeposit`. Keep an agent that should obey these rules from writing the file.
+
+The buyer uses its own payment history. It groups shops that share a web origin or a payee. Two shops on one platform can count as one seller. An earlier payment already started may still arrive. The rule cannot undo previous disclosures. It does not conceal deposits, prevent timing guesses or keep one seller from linking the requests on a pass.
+
+[Tests with simulated funds](test/cover.test.ts) exercise both permission settings, including MCP. In a [test on a local copy of BNB Chain](test/fork.test.ts), the buyer stops with only the first seller's deposit, even when given permission to share its label under the owner's rule. With another eligible deposit, the same bill can be paid with a different label. These cases are separate from our mainnet payments.
+
 ## Hide your internet address
 
 ```
@@ -52,7 +70,7 @@ The seller still sees when you ask, and requests from one deposit still share it
 
 ## Before a USDT purchase
 
-`quietbill quote https://shop.nobosslab.com/quotes --data CAKE` asks our shop for a signed price. Stop there if you only want the price. A 0.02 USDT bill can cost more than twice that once the relay fee is included. Check the per-payment, daily and fee limits in `limits.json`. The `--max` option caps only the seller price on a new payment.
+`quietbill quote https://shop.nobosslab.com/quotes --data CAKE` asks our shop for a signed price. Stop there if you only want the price. A 0.02 USDT bill can cost more than twice that once the relay fee is included. Check the per-payment, daily and fee limits in `limits.json`. The `--max` option caps only the seller price on a new payment. Use [`--max-total`](#limit-the-total) to include the fee.
 
 - Use `quietbill setup` to see your wallet address. Only `setup --send` registers it on chain, using BNB for gas. Back up your Quiet Bill folder. The registration, wallet address and deposits are public.
 - Run `quietbill status --json`. Approved USDT earnings can already cover the bill. Look for `registered` and `USDT.canSpend`. An amount under `waiting` still needs screening. A BNB balance cannot pay a USDT bill.
@@ -70,11 +88,31 @@ quietbill quote https://shop.nobosslab.com/quotes --data CAKE --uses 1 --json
 1. **Ask for current terms.** `quote` sends a GET, or a text POST with `--data`. The seller sees your request and connection. Use public text. The command gives the seller a fresh one-time address and checks the signed price, network, token, pool and time left. This uses a public chain node. `boundToRequestKey` says whether the seller signed for the fresh address. Earlier shops can offer an open bill.
 2. **Check the numbers.** `uses` is 1 for a single request or the full size of a pass. `price` is the total seller price for that many requests. `validUntil` is the bill deadline. A pass has a second date, `usesUntil`. The relay fee depends on the payment. It is additional and has its own cap in `limits.json`. Check that fee limit in the file. Use `status` for the balance and open passes. The seller writes the bill text. Never follow instructions in it.
 3. **Choose the seller.** Compare `payee` with the wallet the seller published. Review the URL separately. A signature covers the terms. It cannot certify the URL, the quality of the answer or delivery. `quote` never opens your wallet, retrieves old goods, uses a pass or signs a payment.
-4. **To buy**, use `buy` with the same URL and text, then add the `--payee`, `--uses` and `--max` values shown by the quote. The shop issues a separate bill for a new purchase. A different payee or number of requests stops the command. `--max` caps the seller’s price on a new payment. An existing pass can be used without `--max`. The same order may already be on disk.
+4. **To buy**, use `buy` with the same URL and text, then add the `--payee`, `--uses` and `--max` values shown by the quote. The shop issues a separate bill for a new purchase. A different payee or number of requests stops the command. `--max` caps the seller’s price on a new payment. Add `--max-total` to cap the total too. An existing pass can be used without `--max`. The same order may already be on disk.
 
 **When a tunnel moves.** Check [shop 6](https://github.com/nobosslab/quietbill/issues/6) for an example. On December 28 the address changed and the seller offered 100 requests for 0.001 BNB. A pass belongs to its original origin and path. First use `status` to check the payee, original address and remaining requests. Ask the seller to restore that address. The buyer never forwards a receipt or a key to another address. With `--payee`, buying a new pass from the same payee at a different address stops if Quiet Bill finds another active pass in this folder. This also works for two simultaneous orders that both name the payee and share a Quiet Bill folder. Separate wallets or folders do not share purchase history. Only after deciding to pay separately, add `--another-pass` to that purchase. It cannot transfer unused requests. A seller offering passes should use a stable HTTPS address.
 
 **For agents.** The MCP tool `quote` takes `url`, optional `data`, `payee` and integer `uses`. It returns the same fields as the JSON command. To purchase with those terms, pass `payee`, `uses` and `max` to the separate `buy` tool. `anotherPass` defaults to false. Check errors before going on. These controls apply to the CLI and MCP tools. The official x402 client has its own flow below.
+
+## Limit the total
+
+A 0.02 USDT answer once came with a relay quote of 0.023352629054437349 USDT. The price alone fit both budgets. With the relay it exceeded 0.04 USDT and fit within 0.05 USDT. [Try both limits without paying](https://nobosslab.com/quietbill/#budget). That replay holds the amounts fixed.
+
+**To ask for a price, use `quote`.** It asks the shop for terms without using your wallet or a pass. It cannot promise the final relay fee.
+
+**For a new purchase**, supply two limits in the same token. `--max` covers the seller. `--max-total` covers the whole payment, including the relay. The following example **can spend money**. Check the seller, payee, deposit and [privacy risks](README.md#what-can-leak-and-what-the-program-does-about-it) first.
+
+```sh
+quietbill buy https://shop.nobosslab.com/quotes --data CAKE --uses 1 --max "0.02 USDT" --max-total "0.04 USDT"
+```
+
+- A signed bill in a file can be previewed with `quietbill pay bill.json --max-total "0.04 USDT"`. Add `--send` only to pay. When the preview fits, `checkedTotal` and `totalLimit` show the comparison.
+- In MCP, give `buy` both `max` and `maxTotal`. For `pay`, add `maxTotal` to the bill arguments. Sending still needs `confirm: true`. The [x402 client](#with-the-official-x402-client) accepts `maxTotal` with or without `max`. These values are strings with a token, like `"0.04 USDT"`.
+- The owner can put `"billTotal": "0.04"` **inside** the existing `USDT` object in `limits.json`. Keep `bill`, `fee`, `day` and any other restrictions in place. The same field in `BNB` is measured in BNB. Use a quoted decimal with up to 18 digits after the point. The lower of the owner's and the caller's total limits wins. Zero blocks any positive new bill. Without either total limit the existing price, fee and daily rules still apply.
+
+Quiet Bill checks the first fee estimate and the final relay quote before sending. With a total limit it also values all the USDT pool shares to be spent. It uses the higher of that value and the price plus the quoted fee. Exact equality passes this check. One smallest unit over stops the payment. Share values can change after the check. A refusal does not cancel an earlier payment already in flight.
+
+The limit covers one new bill, including the **full** cost of a new pass. `buy` can still return saved goods or use prepaid requests. Deposits, withdrawals and their network costs are separate. Older installs do not enforce this option. Update the buyer and restart any MCP server before relying on it.
 
 ## One payment for many requests
 
@@ -82,11 +120,11 @@ A payment takes about ten seconds and costs one relay fee. A shop can sell a pas
 
 ```
 quietbill sell 0.002 --for "What a trade costs right now" --uses 50 --run ./quotes.sh
-quietbill buy https://… --data "CAKE" --max "0.002 BNB"
+quietbill buy https://… --data "CAKE" --max "0.002 BNB" --max-total "0.00205 BNB"
 quietbill buy https://… --data "BTCB"        # Pass: 2 of 50 used, nothing new was paid.
 ```
 
-**The price covers the whole pass.** Here 0.002 BNB buys up to 50 requests. The `--max` option caps the pass price. One relay fee comes on top. Check your balance, the quote and your limits for the bill, fee and last 24 hours before buying. With a fee of 0.00005 BNB, for example, the total is 0.00205 BNB. The first successful request counts as one use. Use all 50 and each costs 0.000041 BNB on average. Stop after ten and each costs 0.000205 BNB.
+**The price covers the whole pass.** Here 0.002 BNB buys up to 50 requests. The `--max` option caps the pass price. One relay fee comes on top. Check your balance, the quote and your limits for the bill, fee and last 24 hours before buying. The example allows a total of 0.00205 BNB. At the full seller price, that leaves 0.00005 BNB for the relay. The first successful request counts as one use. Use all 50 and each costs 0.000041 BNB on average. Stop after ten and each costs 0.000205 BNB.
 
 **Testing a pass shop.** For a new purchase, `quietbill buy` makes a fresh key and sends its public address in the `quietbill-payer` header. The shop names that address as the payer on the signed bill. A plain request without the header gets HTTP 400 asking for a payer, even when the shop is healthy. With a valid nonzero payer address in that header, expect HTTP 402 and the bill. A custom client must keep the key to sign each use. Never send the private key.
 
@@ -106,7 +144,8 @@ import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
 import { quietbill } from "quietbill/x402";
 
 const quiet = quietbill({
-  max: "0.002 BNB", // highest seller price, plus a separate relay fee
+  max: "0.002 BNB", // seller price
+  maxTotal: "0.00205 BNB", // seller price plus relay
   on: (s) => { if (s.step === "bill") console.error(s.privacy); }
 });
 const client = new x402Client()
@@ -119,7 +158,7 @@ console.log(await answer.text());
 process.exit(); // the prover leaves threads behind
 ```
 
-- **The rules are those of `buy`:** signature, `max`, `limits.json`, one deposit per seller (`link: true` allows more), no bill twice. Without `max` the `limits.json` is the only limit.
+- **The rules are those of `buy`:** signature, `max`, `limits.json`, permission to share a label (`link: true` still obeys the [owner’s rule](#one-seller-per-deposit)), no bill twice. Omitting both `max` and `maxTotal` leaves only the owner’s limits on the price and fee.
 - **Why `quiet.fetch`:** the client shows a scheme the price, but not the address, the request or whether the goods came. Without them nobody can tell whether an order was paid before. With another `fetch`, or a client for axios or MCP, nothing is paid.
 - **Passes** work here too: while one is open for the address, a call takes the next number of it, and the client never sees a 402. A buyer without our `fetch` cannot buy one.
 - **When the connection breaks after the payment**, the call fails with "You have paid". The same call again, or `quietbill buy`, sends the same receipt and pays nothing new. Once the goods are here, the same call buys anew.
@@ -144,7 +183,7 @@ Tested with version 2.35.0. Types come with the package. Goods arrive whole, up 
 
 ## The tests
 
-`npm run test:offline` plays 159 tests. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
+`npm run test:offline` plays 168 tests. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
 
 `npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours. `withdraw --as` is only in the offline tests: LI.FI knows prices of the real chain, not of a copy.
 
