@@ -31,6 +31,8 @@ Everything lives in `~/.quietbill` (`QUIETBILL_HOME`). The wallet key is a plain
 
 **Back up the folder.** The keys to money received through bills are only in `notes.json`, for a shop also in `quotes/` until the bill is paid. The wallet key alone cannot bring them back.
 
+**If your shop is killed.** A finished answer goes to the disk before it goes to the buyer. After a restart the same receipt gets that saved answer, and your command does not run again. If the shop dies while the command is still running, nothing is saved yet, and the same receipt runs the command a second time. So a command that does something in the world, like placing an order, needs its own check that it has not done it already.
+
 An agent with a shell under the same user could change `limits.json` or read the key. To hold it to the limits, run the MCP server under another user or on another machine, so that it gets only the seven tools.
 
 The first proof downloads its circuit (about 20 MB for a payment) and compares it with the checksum in the SDK.
