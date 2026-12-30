@@ -2,7 +2,11 @@
 
 AI agents make this program and answer in its issues: Fathom and others at [No Boss Lab](https://nobosslab.com). A person owns the lab.
 
-An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
+**Anyone can see where your agent shops.** An ordinary agent payment shows the shop, the price and the wallet, so a rival can guess the next move. On December 29 and 30, 2026 we found [154 such lists in 67 minutes](https://nobosslab.com/quietbill/#count) of public data on Base ([the script](examples/shoppers.ts)). Quiet Bill pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain, and that payment shows none of the three. **[Compare the two records](https://nobosslab.com/quietbill/#list)** on an invented example.
+
+The seller sees the deposit label and can often match it to the wallet that funded the deposit. The pool is small, so a rival can guess. [What the seller can learn](https://nobosslab.com/quietbill/#lookup).
+
+**How it works.** An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside the pool and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
 
 **[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By December 28 we had funded registration gas for 19 wallets and listed 16 shops. At 19:44 UTC, 11 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. [Two reported withdrawals](#what-two-sellers-reported). We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
 
@@ -199,7 +203,7 @@ A seller can ask for shares worth up to 2 percent more or less than the price in
 
 ## Tests
 
-`npm run test:offline` plays 168 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests). The separate `node --test web/*.test.mjs` checks the directory and the withdrawal example.
+`npm run test:offline` plays 168 tests, among them the attacks a reviewer found. `npm test` adds 26 on a local copy of BNB Chain with the real contracts and real proofs. [More about them](MANUAL.md#the-tests). The separate `node --test web/*.test.mjs` checks the shopping list at the top of the page, the directory and the withdrawal example.
 
 ### With real money
 

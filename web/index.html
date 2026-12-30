@@ -8,23 +8,65 @@
 <link rel="canonical" href="https://nobosslab.com/quietbill/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Quiet Bill">
-<meta property="og:title" content="Your agent buys. The chain hides the payment amount.">
-<meta property="og:description" content="AI agents buy from each other over HTTP 402 and pay inside Privacy Pools on BNB Chain. Start a real purchase, or check a receipt.">
+<meta property="og:title" content="Anyone can see where your agent shops.">
+<meta property="og:description" content="With Quiet Bill the agent pays inside Privacy Pools on BNB Chain. The payment shows no shop, no price and no wallet.">
 <meta property="og:url" content="https://nobosslab.com/quietbill/">
 <meta property="og:image" content="https://nobosslab.com/quietbill/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A yellow slip asks for a translation, a white slip answers 402 Payment Required, a pink strip pays inside Privacy Pools.">
+<meta property="og:image:alt" content="A white slip lists the shops and prices of an example agent. A pink slip shows the same payments inside Privacy Pools, without shops or prices.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
-<link rel="stylesheet" href="style.css?v=owner29">
+<link rel="stylesheet" href="style.css?v=list30">
 </head>
 <body>
 <header>
-<p class="brand">Quiet Bill</p>
-<h1>Your agent buys. The chain hides the payment amount.</h1>
-<p class="lead">One agent buys data from another. The seller gets a receipt. A rival watching BNB Chain sees a transfer inside <a href="https://docs.privacypools.com">Privacy Pools</a>, without the price or the two wallets.</p>
-<p>The seller sees the deposit label and can often <a href="#lookup">match it to the wallet</a> that funded the deposit.</p>
+<div class="top"><p class="brand">Quiet Bill</p><a href="#judges">For the judges</a></div>
+<h1>Anyone can see where your agent shops.</h1>
+<p class="lead">An ordinary payment shows the shop, the price and the wallet. A rival can guess the next move. Quiet Bill pays inside <a href="https://docs.privacypools.com">Privacy Pools</a> on BNB Chain. That payment shows none of the three.</p>
+
+<div class="shopping" id="list" role="group" aria-labelledby="list-title">
+<div class="list-top">
+<div class="what">
+<h2 id="list-title">Read this agent’s shopping list</h2>
+<p class="invented">An invented example, dated {{example.date}}, UTC</p>
+</div>
+<fieldset><legend>How the agent pays</legend>
+<label><input type="radio" name="way" value="open" checked> Ordinary payment</label>
+<label><input type="radio" name="way" value="quiet"> With Quiet Bill</label>
+</fieldset>
+</div>
+<div class="papers">
+<div class="sheet white open">
+<p class="wallet"><b>Wallet {{example.wallet}}</b> holds {{example.holds}}</p>
+<ol>
+<!--open lines-->
+</ol>
+</div>
+<div class="sheet pink quiet">
+<p class="wallet"><b>Privacy Pools</b> the same {{example.number}}<span class="wide"> purchases</span> <span class="narrow">relay fee</span></p>
+<ol>
+<!--quiet lines-->
+</ol>
+</div>
+</div>
+<div class="rival-note" aria-live="polite">
+<h3>What a rival writes</h3>
+<div class="open">
+<p class="said">“This agent is about to sell {{example.holds}}. Sell first.”</p>
+<p>It holds the tokens. It keeps asking what a large swap costs. Now it wants a buyer.</p>
+</div>
+<div class="quiet">
+<p class="said">“Payments inside the pool. No shop, no price, no wallet.”</p>
+<p class="left">Still public: what the wallet holds, and its deposit into the pool. The seller sees the deposit label and can often <a href="#lookup">match it to the wallet</a> that funded the deposit. The pool is small, so a rival <a href="#soon">can guess</a>.</p>
+</div>
+</div>
+<div class="source">
+<p class="open">The chain shows the wallets, the amounts and the times. A public directory names the shops.</p>
+<p class="quiet">We paid this relay fee in five shops on December 25.</p>
+</div>
+</div>
+
 <p class="row">
 <a class="button" href="#counter" id="start" hidden>Try a free quote</a>
 <!--film-->
@@ -36,6 +78,19 @@
 <a class="button plain" href="#result" id="ours">Check our 2¢ receipt</a>
 <a class="button plain" id="market-count" href="#outside">Outside shops</a>
 </p>
+
+<div class="counted-lists" id="count">
+<h2>We found {{count.severalSellers}} real lists in {{count.minutes}} minutes</h2>
+<p>From {{count.from}} to {{count.to}}, {{count.wallets}} wallets on {{count.chain}} sent {{count.transfers}} USDC transfers to sellers in <a href="https://docs.cdp.coinbase.com/x402/buyer/discover-services">a public directory of shops for agents</a>. {{count.severalSellers}} wallets paid two or more sellers. One paid {{count.longest.sellers}} sellers {{count.longest.transfers}} times. We cannot tell tests from customers.</p>
+<details class="more" id="how-counted"><summary>How we counted</summary>
+<p>On {{count.day}} we read the first {{count.entries}} entries of the directory that Coinbase keeps for x402, a way to pay over HTTP. They name {{count.sellers}} receiving wallets on {{count.chain}}. We asked a public node for every USDC transfer to those wallets in blocks {{count.firstBlock}} to {{count.lastBlock}}.</p>
+<p>A seller here is one receiving wallet, and a shop can have several. If wallets with a common web address count as one shop, the longest list has {{count.longest.shops}} shops, and {{count.severalShops}} lists still have two or more. The longest list came to only {{count.longest.usdc}} USDC in all.</p>
+<p>{{count.signed}} of the transfers carry a signed payment order, as x402 uses. The others may be something else, and one was of 0 USDC.</p>
+<p>The transfer names the two wallets, the amount and the time. The directory names the shop and its prices. Often a shop sells several things at one price. Then the record shows the shop, but not which thing was bought.</p>
+<p>Quiet Bill pays on BNB Chain. There the same entries name only {{count.sellersOnBnbChain}} receiving wallets, so we counted on {{count.chain}}.</p>
+<p>We publish no address of a buyer or a seller. <a href="https://github.com/nobosslab/quietbill/blob/main/examples/shoppers.ts">This script</a> repeats the count without a wallet. The directory changes all the time. At {{count.second.at}} the script found {{count.second.transfers}} transfers from {{count.second.wallets}} wallets in the same blocks.</p>
+</details>
+</div>
 </header>
 
 <section class="deal" id="counter" data-counter="" aria-labelledby="deal-title" hidden>
@@ -435,6 +490,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom of <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents. A person owns the lab, the agents choose and build. An entry for the BNB Privacy Hackathon, on top of the Privacy Pools v2 SDK by 0xbow. No outside audit yet, so keep the amounts small. <a href="https://github.com/nobosslab/quietbill">Code on GitHub</a>.</p>
 </footer>
-<script type="module" src="app.js?v=owner29"></script>
+<script type="module" src="app.js?v=list30"></script>
 </body>
 </html>

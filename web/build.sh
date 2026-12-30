@@ -18,4 +18,6 @@ if [ -s "$film/quietbill.mp4" ] && [ -s "$film/quietbill.vtt" ] && [ -s "$film/p
 else
   other='film'
 fi
-sed -e "/<!--$other-->/,/<!--\/$other-->/d" -e '/<!--\/*\(no \)*film-->/d' -e "s|data-counter=\"\"|data-counter=\"${COUNTER:-}\"|" web/index.html > dist/index.html
+node web/shopping.mjs > dist/page # the list and the count at the top, from web/shopping.json
+sed -e "/<!--$other-->/,/<!--\/$other-->/d" -e '/<!--\/*\(no \)*film-->/d' -e "s|data-counter=\"\"|data-counter=\"${COUNTER:-}\"|" dist/page > dist/index.html
+rm dist/page

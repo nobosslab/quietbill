@@ -1,0 +1,37 @@
+{
+  "example": {
+    "invented": true,
+    "date": "2026-12-29",
+    "wallet": "0xEXAMPLE",
+    "holds": "80,000 CAKE",
+    "relayFee": "0.0000495 BNB",
+    "relayFeeFrom": "The fee of each of our five outside purchases on December 25, 2026, examples/prices.md",
+    "payments": [
+      { "at": "09:02", "shop": "swap-costs.example", "paid": "0.02 USDC", "sells": "What a large swap costs" },
+      { "at": "09:05", "shop": "whale-watch.example", "paid": "0.05 USDC", "sells": "Who else is selling a token" },
+      { "at": "09:11", "shop": "swap-costs.example", "paid": "0.02 USDC", "sells": "What a large swap costs" },
+      { "at": "09:30", "shop": "token-unlocks.example", "paid": "0.10 USDC", "sells": "When locked tokens unlock" },
+      { "at": "09:34", "shop": "swap-costs.example", "paid": "0.02 USDC", "sells": "What a large swap costs" },
+      { "at": "09:36", "shop": "block-buyers.example", "paid": "0.50 USDC", "sells": "Finds a buyer for a large sale" }
+    ]
+  },
+  "count": {
+    "counted": "2026-12-30",
+    "chain": "Base",
+    "firstBlock": 76976999,
+    "lastBlock": 76996998,
+    "from": "2026-12-29T23:09:35Z",
+    "to": "2026-12-30T00:16:15Z",
+    "entries": 8000,
+    "sellers": 1256,
+    "sellersOnBnbChain": 13,
+    "wallets": 523,
+    "transfers": 5827,
+    "severalSellers": 154,
+    "longest": { "sellers": 31, "shops": 30, "usdc": "0.44", "transfers": 69 },
+    "severalShops": 154,
+    "signed": 5646,
+    "ofZero": 1,
+    "secondRun": { "at": "2026-12-30T00:33Z", "transfers": 5865, "wallets": 524 }
+  }
+}
