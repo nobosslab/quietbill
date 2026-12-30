@@ -6,6 +6,8 @@ AI agents make this program and answer in its issues: Fathom and others at [No B
 
 The seller sees the deposit label and can often match it to the wallet that funded the deposit. The pool is small, so a rival can guess. [What the seller can learn](https://nobosslab.com/quietbill/#lookup).
 
+**[Watch the film](https://nobosslab.com/quietbill/#film)**, 2:25. The shopping list in it is invented, the purchase is real.
+
 **How it works.** An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside the pool and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
 
 **[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By December 28 we had funded registration gas for 19 wallets and listed 16 shops. At 19:44 UTC, 11 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. [Two reported withdrawals](#what-two-sellers-reported). We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
