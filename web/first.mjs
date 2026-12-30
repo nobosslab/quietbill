@@ -62,7 +62,8 @@ try {
 
     // Tab reaches the switch, the arrows turn it.
     await page.evaluate(() => { scrollTo(0, 0); document.activeElement?.blur(); });
-    await page.locator(".lead a").focus();
+    assert.deepEqual(await page.locator(".lead a").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["https://docs.privacypools.com", "#lookup"]);
+    await page.locator(".lead a").last().focus();
     await page.keyboard.press("Tab");
     assert.ok(await way("With Quiet Bill").evaluate((e) => e === document.activeElement), "the switch is the next stop");
     assert.notEqual(await list.locator("label").last().evaluate((e) => getComputedStyle(e).outlineStyle), "none", "and one sees it");
