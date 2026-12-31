@@ -67,6 +67,14 @@ test("a bill that is about to expire is not paid", async () => {
   await assert.rejects(core.pay(await makeBill({ expiresAt: Math.floor(Date.now() / 1000) + 60 }), true), /less than ten minutes/);
 });
 
+test("a bill that expires while files are loading is not paid", async () => {
+  w.notes = [note(20n * E15, 1)];
+  w.relay = honest(1);
+  w.onDiscover = () => { w.ahead = 3600; };
+  await assert.rejects(core.pay(await makeBill(), true), /expired/);
+  assert.deepEqual([ledger().length, w.commitments.size], [0, 0]);
+});
+
 test("the fee in the books is the fee in the proof, and a jump stops the payment", async () => {
   w.notes = [note(20n * E15, 1)];
   w.fees = [50_000n, 60_000n];

@@ -68,7 +68,23 @@ Without `QUIETBILL_RPC` the chain node is a free public one, and BNB Chain's own
 
 **Tor works badly for payments.** The relayer runs at Google, which refused 36 of 40 ways out of Tor on December 25, 2026. Then the command says so before anything is sent. If you want to try: give `torrc` several lines `HTTPTunnelPort 9080`, `HTTPTunnelPort 9081` and so on, each has a way out of its own. We have not bought anything that way.
 
-The seller still sees when you ask, and requests from one deposit still share its label. In a program of your own set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` before Node starts, `quietbill()` says so when they are missing.
+**Through the Nym mixnet:** `export QUIETBILL_PROXY=nym`. Nothing else to install or start: Nym’s library comes with Quiet Bill, about 29 MB on disk, and is loaded only then. Each command then opens a tunnel of its own, and every server sees the address of a Nym exit instead of yours. HTTPS ends inside Quiet Bill, so the exit cannot read or change a request. When an exit is silent it tries another way in, up to four, before the command itself begins. When none works it stops. It never falls back to a direct connection, and a direct connection by mistake is refused ([test](test/mixnet.test.ts)).
+
+It is slow. On December 31, 2026 a price check took about 32 seconds instead of 1.3, and everything up to the fee of a payment about 138 seconds instead of 7. [A real purchase](https://bscscan.com/tx/0xe3b41da3577137195d0020c4baed64ac1a4365c323585b85093a0c2d6d93ebd1) took 3 minutes 3 seconds instead of about 16. [The routing report](docs/routing.md) has all measurements, the failed ones too.
+
+**Load the circuit files first.** The first payment needs about 22 MB of them, once. Through the mixnet they had not all arrived after 40 minutes. Without it they took 2.4 seconds, but then GitHub sees your internet address and that you use this pool, not what you buy. In a clone, or in `$(npm root -g)/quietbill` after a global install:
+
+```
+node -e 'import("./lib/pool.js").then(async (p) => { await new p.Circuits().ready("transact_1x2"); process.exit(); })'
+```
+
+A payment out of two notes needs other files, 36 MB, and loads them by itself.
+
+An MCP server opens its tunnel first and answers only then, after 10 seconds or more. It keeps that one tunnel. When it breaks, requests fail until you start the server again.
+
+Nym’s list of nodes and your entry gateway still see your address, and so that you use Nym. `sell --tunnel` and `live` are refused, because cloudflared and the counter’s agents are programs of their own that would go past the mixnet. The command behind `sell --run` is a program of its own and is not covered.
+
+The seller still sees when you ask, and requests from one deposit still share its label. The mixnet changes neither. `QUIETBILL_PROXY=nym` works for the command and the MCP server only. In a program of your own use a proxy with CONNECT and set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` before Node starts, `quietbill()` says so when they are missing.
 
 ## Before a USDT purchase
 
@@ -185,7 +201,7 @@ Tested with version 2.35.0. Types come with the package. Goods arrive whole, up 
 
 ## The tests
 
-`npm run test:offline` plays 168 tests. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
+`npm run test:offline` plays 174 tests. They include the attacks a reviewer found: a first attempt that lands late, a relayer that names a wrong transaction or raises its fee, false prices, a command killed in the middle, a shop that gets forged, foreign and reused receipts, a seller that fishes for the buyer's wallet, and orders that break off at any point.
 
 `npm test` adds 26 on a local copy of BNB Chain (anvil) with throwaway keys, the real contracts and real proofs, in six to nine minutes. Eight of them run the live counter with its real agents. On the copy we play two parts ourselves, the screening service and the relayer (`test/fork.ts`). The copy asks free public nodes for the old state of the chain (`test/nodes.ts`). They see your internet address and made-up wallets, never a transaction or a wallet of yours. `withdraw --as` is only in the offline tests: LI.FI knows prices of the real chain, not of a copy.
 

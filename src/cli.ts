@@ -5,7 +5,8 @@ import { Refusal } from "./bill.ts";
 import { LABEL_NOTICE } from "./cover.ts";
 import type { Symbol } from "./chain.ts";
 import type { Result } from "./check.ts";
-import { throughProxy } from "./proxy.ts";
+import { throughMixnet } from "./mixnet.ts";
+import { throughNym, throughProxy } from "./proxy.ts";
 
 const HELP = `Quiet Bill: agents buy from each other over HTTP 402 and pay inside Privacy Pools v2 on BNB Chain.
 
@@ -51,7 +52,8 @@ Sellers who compare labels can link payments from the same deposit. So each gets
 there are enough. When there are not, nothing is paid without --link.
 Folder: QUIETBILL_HOME (~/.quietbill). Wallet: wallet.key in it, or QUIETBILL_KEY. Limits: limits.json in it.
 Other servers: QUIETBILL_RPC, QUIETBILL_ASP, QUIETBILL_RELAYER.
-QUIETBILL_PROXY=http://127.0.0.1:9080 hides your internet address from all of them and from sellers: a proxy that knows CONNECT.`;
+QUIETBILL_PROXY=http://127.0.0.1:9080 hides your internet address from all of them and from sellers: a proxy that knows CONNECT.
+QUIETBILL_PROXY=nym sends all of it through the Nym mixnet instead. Slow: minutes for a payment.`;
 
 function show(value: unknown, indent = ""): string {
   if (Array.isArray(value)) return value.length ? value.map((v) => `${indent}- ${show(v, indent + "  ").trimStart()}`).join("\n") : `${indent}none`;
@@ -117,6 +119,9 @@ async function main(argv: string[]): Promise<number> {
     if (!v.json && !("next" in value) && !("free" in value) && (("sent" in value && !value.sent) || ("paid" in value && !value.paid))) console.log("\nNothing was sent. Add --send to do it.");
   };
 
+  if (command === "live" && throughNym(process.env)) throw new Refusal("The counter starts agents of its own, and they would go past the mixnet and show your internet address. Leave out QUIETBILL_PROXY.");
+  if (v.tunnel && throughNym(process.env)) throw new Refusal("cloudflared does not go through the mixnet, so --tunnel would show your internet address. Leave out QUIETBILL_PROXY or --tunnel.");
+  await throughMixnet();
   if (command === "live") {
     const { counter, readConfig, startAgents } = await import("./live.ts");
     const config = readConfig(args[0]!), log = (line: string) => console.log(line);

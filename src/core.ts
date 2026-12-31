@@ -521,6 +521,8 @@ export const pay = (file: unknown, send: boolean, { out, link, shop, once, maxTo
     checkLimits(limits, ledger, { ...ask, fee }, now());
     // The final relay quote may be higher. Test the actual debit before saving or sending.
     await checkTotal(BigInt(selected.feeCommitment.feeAmount), fee);
+    // Loading the circuit files can take long, over a mixnet most of an hour. An expired bill would be paid for nothing.
+    await payable(b, symbol);
     const inputs = plan.notes.map((n) => n.commitment);
     const entry: Entry = { id, kind: "bill", state: "started", to: b.payee, symbol, amount: value.toString(), fee: fee.toString(), at: now(), inputs, outputs, ...(shop ? { shop } : before?.shop ? { shop: before.shop } : {}), privacy };
     store.savePayment(entry);

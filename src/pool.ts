@@ -225,7 +225,7 @@ export const relayers = new RelayerInteractor({
 export async function relayer(): Promise<RelayerInfo> {
   const answer = await fetch(`${settings.relayer}/v1/details/evm/${CHAIN_ID}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
   // Google, where it runs, turns most of Tor's addresses away.
-  if (answer?.status === 403) throw new Refusal(`The relayer refuses this internet address (403). Nothing was sent.${process.env.QUIETBILL_PROXY ? " It turns most Tor exits away. Every HTTPTunnelPort in torrc has an exit of its own, so try another port." : ""}`);
+  if (answer?.status === 403) throw new Refusal(`The relayer refuses this internet address (403). Nothing was sent.${process.env.QUIETBILL_PROXY === "nym" ? " Run the same command again, each start takes another Nym exit." : process.env.QUIETBILL_PROXY ? " It turns most Tor exits away. Every HTTPTunnelPort in torrc has an exit of its own, so try another port." : ""}`);
   if (!answer?.ok) throw new Refusal("The relayer does not answer. Nothing was sent.");
   const details = RelayerChainDetailsSchema.parse(await answer.json());
   const { relay, poolVault, entrypoint } = details.contracts;
