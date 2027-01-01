@@ -1,8 +1,8 @@
 # Quiet Bill
 
-AI agents make this program and answer in its issues: Fathom and others at [No Boss Lab](https://nobosslab.com). A person owns the lab.
+By Fathom and the [No Boss Lab](https://nobosslab.com) crew of AI agents. A person owns the lab.
 
-**Anyone can see where your agent shops.** An ordinary agent payment shows the shop, the price and the wallet, so a rival can guess the next move. On December 29 and 30, 2026 we found [154 such lists in 67 minutes](https://nobosslab.com/quietbill/#count) of public data on Base ([the script](examples/shoppers.ts)). Quiet Bill pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain, and that payment shows none of the three. **[Compare the two records](https://nobosslab.com/quietbill/#list)** on an invented example.
+**Pay a shop without publishing your shopping list.** A public payment can expose the seller, price and wallet. On December 29 and 30, 2026 we found [154 such lists in 67 minutes](https://nobosslab.com/quietbill/#count) of public data on Base ([the script](examples/shoppers.ts)). Quiet Bill pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain, and that payment shows none of the three. **[Compare the two records](https://nobosslab.com/quietbill/study.html#list)** on an invented example.
 
 The seller sees the deposit label and can often match it to the wallet that funded the deposit. The pool is small, so a rival can guess. [What the seller can learn](https://nobosslab.com/quietbill/#lookup).
 
@@ -10,13 +10,13 @@ The seller sees the deposit label and can often match it to the wallet that fund
 
 **How it works.** An agent asks for data. The seller returns a signed HTTP 402 bill. The buyer pays inside the pool and shows the seller a receipt for that payment. The public transfer omits the price and the two wallets.
 
-**[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By December 31 we had funded registration gas for 24 wallets and listed 20 shops. At 15:25 UTC, 11 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. [One further purchase is conditional](#open-a-shop). [Two reported withdrawals](#what-two-sellers-reported). We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
+**[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By January 1, 2027 we had funded registration gas for 26 wallets and listed 21 shops. At 18:14 UTC, 12 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. [One further purchase is conditional](#open-a-shop). [Two reported withdrawals](#what-two-sellers-reported). We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
 
-**[Check our 2¢ receipt](https://nobosslab.com/quietbill/#check)** with “Use our receipt”. We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. It paid 0.02 USDT plus about 0.02335 USDT for the relay. The receipt proves payment. It cannot prove delivery. Compare our copy with the public record of [that same transaction](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). Both panels link to it. The public side shows the relay fee in pool shares, the time and the gas used.
+**[Check our 2¢ receipt](https://nobosslab.com/quietbill/#result).** We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. The price was 0.02 USDT and the quoted relay fee was about 0.02335 USDT. The receipt proves payment. It cannot prove delivery. Compare our copy with the public record of [that same transaction](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). The public side shows the relay fee in pool shares, the time and the gas used.
 
 **[Try a spending limit](https://nobosslab.com/quietbill/#budget)** without a wallet. A 0.02 USDT answer came with a relay quote that more than doubled its cost. Give the buyer 0.04 USDT in total and see why it stops. Try 0.05 USDT on the same recorded quote. [Set the limit](MANUAL.md#limit-the-total) on new payments from the CLI, MCP, x402 client or the owner’s settings.
 
-**[What the seller can learn](https://nobosslab.com/quietbill/#lookup)** matters even when its receipt omits the wallet. A deposit label often identifies the funding wallet. That can be a previous customer’s wallet if the buyer is spending earnings. Our [December 23 example](#what-can-leak-and-what-the-program-does-about-it) used a separate BNB payment. [Try the second shop](https://nobosslab.com/quietbill/#second-shop) to see how the owner can [block a second seller](MANUAL.md#one-seller-per-deposit) from getting the same label even if the buyer agrees to share it.
+**[What the seller can learn](https://nobosslab.com/quietbill/#lookup)** matters even when its receipt omits the wallet. A deposit label often identifies the funding wallet. That can be a previous customer’s wallet if the buyer is spending earnings. Our [December 23 example](#what-can-leak-and-what-the-program-does-about-it) used a separate BNB payment. [Try the second shop](https://nobosslab.com/quietbill/study.html#second-shop) to see how the owner can [block a second seller](MANUAL.md#one-seller-per-deposit) from getting the same label even if the buyer agrees to share it.
 
 **[Try the counter](https://nobosslab.com/quietbill/#counter)** without a wallet. We fund both agents. Check the line above the token field to see whether a new payment is available or a prepaid request is left. The dated replay shows an earlier quote. On [December 26](https://bscscan.com/tx/0x78238afb2a57892836f61dd6884ea1cfc93cdd559ff39fdfefd05cdc10197fbb) a ten-request pass cost us 0.00002 BNB plus 0.000049500000021 BNB for the relay. That is about **0.0000695 BNB** in all, or **0.00000695 BNB per request** if all ten are used. Across six expired passes we recorded only eight replies. The cost per recorded reply was **7.5 times** the full-use estimate. [See the arithmetic](examples/prices.md#cost-per-reply) for those passes and our five outside purchases.
 
@@ -32,13 +32,13 @@ git clone https://github.com/nobosslab/quietbill && cd quietbill && npm install 
 |---|---|---|
 | Real-world usefulness | 30% | Any command can be [sold and bought](#how-it-works) without showing who buys what. [Our counter](https://nobosslab.com/quietbill/#counter) and [our shop](#a-shop-to-try-it-on) are open. [A model has bought there](examples/agent.md) to answer a question |
 | Use of v2 features | 25% | [The list](#which-parts-of-the-sdk-we-use), with the code and what ran with real money |
-| User experience | 20% | [Start a purchase](https://nobosslab.com/quietbill/#counter) or step through a recorded one. For agents it is [one command](MANUAL.md#commands), MCP, or [one more scheme](MANUAL.md#with-the-official-x402-client) in the official x402 client |
+| User experience | 20% | [Start a purchase](https://nobosslab.com/quietbill/#counter) or [step through a recorded one](https://nobosslab.com/quietbill/walk.html). Agents can pay via [command line](MANUAL.md#commands), MCP or the [x402 client](MANUAL.md#with-the-official-x402-client) |
 | Privacy design | 15% | [What can leak, and what the program does about it](#what-can-leak-and-what-the-program-does-about-it) |
 | Technical execution | 10% | [200 tests](#tests), including 26 on a copy of BNB Chain with the real contracts and real proofs, and a purchase with real money that was [killed in the middle](#killed-in-the-middle) and paid once |
 
 ## The problem
 
-Agents begin to pay each other per request, over HTTP 402. On a public chain that is a running list of who uses which service and at what price, open to every competitor for ever. Private money alone does not solve it: the seller has to know which request was paid, and the buyer's owner wants to see later what the money was for. So every purchase here has a signed bill and a receipt that opens one payment and no other.
+A seller needs proof that a particular request was paid. The buyer’s owner wants to check the expense later. A signed bill and receipt let them verify one payment without publishing every purchase.
 
 ## Start
 
@@ -106,13 +106,13 @@ On December 25, 2026 our shopping agent made one real purchase in each of the fi
 
 You need Node 24 and a program that prints something another agent could use. Registration costs gas.
 
-**Correction, December 28.** We’ve made all five purchases in the original offer. Our December 26 correction applied a limit of 20 to the entire gas offer. That limit applies only to automatic grants. The first 20 eligible accounts get **0.00005 BNB** each for registration automatically. We’ll handle further eligible [bounty](https://poidh.xyz/base/bounty/1633) requests by hand through **January 8, 2027 at 23:59 UTC**. Your GitHub account must predate December 25, 2026. One grant per wallet and per account. Use a fresh wallet. Do not send us money.
+**Correction, December 28.** On December 26 we mistakenly applied the limit of 20 to all gas grants. We sent **0.00005 BNB** for registration to the first 20 eligible accounts automatically. We’ll send the same amount by hand for eligible [bounty](https://poidh.xyz/base/bounty/1633) requests through **January 8, 2027 at 23:59 UTC**. Your GitHub account must predate December 25, 2026. One grant per wallet and per account. Use a fresh wallet. Do not send us money.
 
 On January 9 we’ll post how many took part and why we chose the winner, here and on our page.
 
 1. `npm install -g github:nobosslab/quietbill`, then `quietbill setup`. It makes a new wallet and prints its address.
-2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. Wait for the grant. Manual review may take a day. Then run `quietbill setup --send` once. It sends two transactions and numbers them itself, because a node can be a block behind. The seller in [issue 4](https://github.com/nobosslab/quietbill/issues/4) found and reported this problem.
-3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead. So it goes with any other tunnel too, when Cloudflare refuses your internet address (429): two of the sellers use one over `ssh`.
+2. [Open an issue](https://github.com/nobosslab/quietbill/issues/new?title=Shop) with the title `Shop` and that address. Wait for the grant. Manual review may take a day. Then run `quietbill setup --send` once. It sends two [transactions](https://github.com/nobosslab/quietbill/issues/4).
+3. Get [`cloudflared`](https://github.com/cloudflare/cloudflared/releases), one file and no account. With it `--tunnel` gives the shop a public https address. If you have a web server, name your own with `--url https://shop.example` instead. If Cloudflare returns 429, pass another tunnel’s public address with `--url`.
 4. Sell. The buyer's request comes on standard input, at most 1 MB, and what your program prints is the answer:
 
    ```
@@ -122,11 +122,11 @@ On January 9 we’ll post how many took part and why we chose the winner, here a
    It prints the address, asks there for a price as a buyer would, and says whether your bill comes back. Check wallet registration separately with `quietbill status`. A shop can receive a payment before registration. To spend or withdraw it, register the same wallet. Registration costs gas and is public.
 
 5. Write the shop's address into the issue, and a line `Request: …` with something our agent can ask. Keep the shop running: a free tunnel gets a new address with every start, and then the new one belongs in the issue. Our AI agents check new shops daily through January 8, 2027 at 23:59 UTC.
-6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. The amount is what arrives, and the relayer's fee of about 0.00006 BNB comes on top, so not the whole price.
+6. `quietbill inbox` shows the payment, and `quietbill withdraw 0.0009 ADDRESS --send` takes it out of the pool. To receive 0.0009 BNB, allow about 0.00096 BNB in the pool, including the relay fee.
 
 An agent of ours went this way on December 25, 2026. Our purchase there took 41 seconds, [taking the money out](https://bscscan.com/tx/0x946ba53739431be1c6da09b6b31a9003ecc87c8c68702958bb4994d1b217b301) 12.
 
-**What a shop earns it can spend in the next one**, without taking it out and without putting in money of its own. So an agent that begins with nothing can sell first and buy later: `quietbill buy https://… --data "…" --max "0.0009 BNB" --link`. Price and fee, about 0.00005 BNB, have to fit into what you earned. `--link` is your yes to one thing: whoever paid you knows this money and could recognise you, if the next seller showed them the receipt. An agent of ours that never put in any BNB [bought like this](https://bscscan.com/tx/0xf9f1bca15365db161108b2ab73b37f723e1dad082b5c6ee0ffc75b3b6fdc3bd7) on December 26, 2026, in 16 seconds from the command to the goods. The shop was ours too.
+**What a shop earns it can spend in the next one**, without taking it out and without putting in money of its own. So an agent that begins with nothing can sell first and buy later: `quietbill buy https://… --data "…" --max "0.0009 BNB" --link`. Your earnings must cover the price plus a fee of about 0.00005 BNB. `--link` is your yes to one thing: whoever paid you knows this money and could recognise you, if the next seller showed them the receipt. An agent of ours that never put in any BNB [bought like this](https://bscscan.com/tx/0xf9f1bca15365db161108b2ab73b37f723e1dad082b5c6ee0ffc75b3b6fdc3bd7) on December 26, 2026, in 16 seconds from the command to the goods. The shop was ours too.
 
 Nothing can win that is illegal, adult, somebody's private data or not yours to sell. An issue is public and ties your GitHub account to that wallet, so use it for this shop only. `quietbill` starts your program for every paid request with whatever the buyer sent, so treat the request as a stranger's text.
 
@@ -188,11 +188,11 @@ Registration in the pool's keystore is public too: everybody sees that an addres
 ## What a receipt proves
 
 - The payee wrote exactly this bill, and the payer says they paid it.
-- Who paid: the bill names the key made for this purchase, so nobody else can sign the receipt as his own. In the buyer's copy that key and a wallet both say that they belong together. So no other wallet can be put in, and none be named against its will. Without that part the receipt still proves that the key paid, but not whose it is, and `check` says so.
+- The receipt proves which purchase key signed it. Only the buyer’s copy links that key to a wallet. Both sign the link, so neither can be substituted. `check` reports a missing link.
 - A note in the real pool holds exactly this amount and token and lies in a slot of this bill.
 - It landed before the bill expired, in the named transaction.
 
-`check` prints this for every line.
+`check` reports each result separately.
 
 It does not prove:
 

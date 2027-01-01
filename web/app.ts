@@ -4,7 +4,7 @@ import { check } from "../src/check.ts";
 import type { Result } from "../src/check.ts";
 import type { Receipt } from "../src/bill.ts";
 import { EXPLORER, symbolOf, TOKENS, units } from "../src/chain.ts";
-import { el, lineOf, readArchive, steps } from "./steps.ts";
+import { el, lineOf, readArchive, mountCount } from "./steps.ts";
 import { ourQuote, publicRecord } from "./rival.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -130,7 +130,7 @@ const node = () => (state?.rpc && location.hostname === "127.0.0.1" ? { rpc: sta
 
 // The sample has its own destination. #check still opens the editor for other files.
 const atSample = () => location.hash === "#result" || location.hash === "#rival";
-// The counter and shop list above us can finish loading after the receipt.
+// Late layout changes can move a receipt opened from a link.
 // Follow their layout only until the reader takes over.
 let following = false;
 const alignCards = () => {
@@ -151,7 +151,7 @@ function leaveSample() {
 function landOnCards(start = false) {
   if (start) {
     following = true;
-    for (const id of ["counter", "outside"]) shifts.observe($(id));
+    shifts.observe(document.querySelector("header")!);
     void document.fonts.ready.then(alignCards);
   }
   const mine = turn, target = location.hash;
@@ -251,7 +251,15 @@ function restoreSample() {
 window.addEventListener("hashchange", () => { if (location.hash === "#result") restoreSample(); });
 window.addEventListener("pageshow", restoreSample);
 restoreSample();
-$("whole").addEventListener("click", () => void openReceipt(readFile("receipt.json")));
+// Keep old shared links working. Never forward a counter invitation to a different page.
+function restoreSection() {
+  const hash = location.hash;
+  if (/^#(steps|walk|step-[0-7]|whole)$/.test(hash)) location.replace("walk.html" + hash);
+  else if (/^#(list|list-title|how-counted|second-shop|second-title|policy-pick)$/.test(hash)) location.replace("study.html" + hash);
+  else if (hash === "#translation") void openReceipt(readFile("receipt.json"));
+}
+window.addEventListener("hashchange", restoreSection);
+restoreSection();
 $<HTMLInputElement>("pick").onchange = async (e) => {
   const chosen = (e.target as HTMLInputElement).files?.[0];
   if (chosen) {
@@ -394,7 +402,7 @@ async function look({ first = false, mine = false } = {}) {
       $("counter").hidden = false;
       $("deal-title").textContent = "A purchase you could start yourself";
       $("deal").hidden = true;
-      say(`${WHAT} The counter for that does not answer right now. Meanwhile you can`, "step through a recorded purchase", "#steps");
+      say(`${WHAT} The counter for that does not answer right now. Meanwhile you can`, "step through a recorded purchase", "walk.html#steps");
     } else if (first) $("counter").hidden = true;
     return;
   }
@@ -423,7 +431,7 @@ async function look({ first = false, mine = false } = {}) {
   if (state.open) return say("");
   const next = state.next ? ` The next one can start at ${clock(new Date(state.next))}.` : "";
   const why = state.why === "day" ? (state.judge ? "Today's payments for judges have been made, and the last pass is used up." : `One payment every ${pace} is on us, and ${state.uses > 1 ? "the last pass is used up" : "the last one is taken"}.`) : (state.error ?? "").replace(/ (Below is the last one|It opens again at .*)\.$/, "");
-  say(`${WHAT} ${why}${next} ${state.last ? "Below is the last one, with its receipt and its transaction. Or" : "Meanwhile"}`, "step through a recorded purchase", "#steps");
+  say(`${WHAT} ${why}${next} ${state.last ? "Below is the last one, with its receipt and its transaction. Or" : "Meanwhile"}`, "step through a recorded purchase", "walk.html#steps");
 }
 
 /** The order of this visitor. It outlives a reload, not the tab. */
@@ -514,7 +522,7 @@ $("play")?.addEventListener("click", (e) => {
   movie.focus({ preventScroll: true });
   void movie.play().catch(() => {}); // the browser may want a press on the player itself
 });
-steps();
+mountCount();
 
 // ---- shops of other agents ----
 import { directory, offer, command } from "./shops.ts";
@@ -522,6 +530,8 @@ import { directory, offer, command } from "./shops.ts";
 const utc = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 const anchor = (href: string, label: string) => Object.assign(el("a", "", label), { href });
 const past = $("street").cloneNode(true) as HTMLElement;
+const priorCount = $("street-total").textContent;
+const priorNote = $("street-note").textContent;
 const prices = new Map([...past.querySelectorAll<HTMLTableRowElement>("tr[data-issue]")]
   .map(row => [row.dataset.issue, row.cells[1]?.textContent]));
 const refresh = $("street-refresh") as HTMLButtonElement;
@@ -602,10 +612,10 @@ async function updateStreet() {
     $("street").replaceChildren(...Array.from(past.childNodes, node => node.cloneNode(true)));
     document.querySelector(".street th:nth-child(2)")!.textContent = "Price";
     $("street-open").textContent = "?";
-    $("street-total").textContent = "16";
+    $("street-total").textContent = priorCount;
     $("street-paid").textContent = "5";
     $("market-count").textContent = "Outside shops";
-    $("street-note").textContent = "The live list is unavailable. We listed 16 shops by December 28, 2026. These are our five recorded purchases on December 25.";
+    $("street-note").textContent = `The live list is unavailable. ${priorNote} Showing our five purchases on December 25.`;
   } finally {
     refresh.disabled = false;
     refresh.textContent = "Refresh the list";

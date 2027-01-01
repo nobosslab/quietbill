@@ -6,9 +6,10 @@ set -e
 cd "$(dirname "$0")/.."
 film=${FILM:-film/cut/out}
 rm -rf dist && mkdir dist
-npx esbuild web/app.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/app.js --log-level=warning
+npx esbuild web/app.ts web/study.ts web/walk.ts --bundle --minify --format=esm --target=es2022 --outdir=dist --log-level=warning
 cp -R web/style.css web/fonts web/og.png dist/
-cp web/receipt.json web/agent-receipt.json dist/
+cp web/receipt.json web/agent-receipt.json web/walk.html dist/
+node web/shopping.mjs study > dist/study.html
 [ -e film/take.json ] && cp film/take.json dist/ || echo "no film/take.json"
 if [ -s "$film/quietbill.mp4" ] && [ -s "$film/quietbill.vtt" ] && [ -s "$film/poster.jpg" ]; then
   cp "$film/quietbill.mp4" "$film/quietbill.vtt" dist/
@@ -18,6 +19,6 @@ if [ -s "$film/quietbill.mp4" ] && [ -s "$film/quietbill.vtt" ] && [ -s "$film/p
 else
   other='film'
 fi
-node web/shopping.mjs > dist/page # the list and the count at the top, from web/shopping.json
+node web/shopping.mjs > dist/page
 sed -e "/<!--$other-->/,/<!--\/$other-->/d" -e '/<!--\/*\(no \)*film-->/d' -e "s|data-counter=\"\"|data-counter=\"${COUNTER:-}\"|" dist/page > dist/index.html
 rm dist/page

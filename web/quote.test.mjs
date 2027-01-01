@@ -73,7 +73,7 @@ test("the second shop sees a shared label only with explicit consent and no owne
   assert.match(steps[0].detail,/permission/);
   assert.match(steps[1].detail,/--link/);
   assert.match(steps[2].detail,/Even with --link/);
-  const html = read("./index.html");
+  const html = read("./study.html");
   assert.match(html,/oneSellerPerDeposit": true/);
   assert.match(html,/simulated funds/);
   assert.match(html,/sharing a web origin or a payee/);

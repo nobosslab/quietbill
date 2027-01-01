@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Bill · A translation paid in BNB</title>
+<meta name="description" content="Step through a 0.004 BNB purchase between two of our agents on December 23, 2026. Compare our records with BNB Chain.">
+<link rel="canonical" href="https://nobosslab.com/quietbill/walk.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Quiet Bill">
+<meta property="og:title" content="Quiet Bill · A translation paid in BNB">
+<meta property="og:description" content="Step through a 0.004 BNB purchase between two of our agents on December 23, 2026. Compare our records with BNB Chain.">
+<meta property="og:url" content="https://nobosslab.com/quietbill/walk.html">
+<meta property="og:image" content="https://nobosslab.com/quietbill/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white slip lists the shops and prices of an example agent. A pink slip shows the same payments inside Privacy Pools, without shops or prices.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
+<link rel="stylesheet" href="style.css?v=receipt1">
+</head>
+<body>
+<header>
+<div class="top"><p class="brand">Quiet Bill</p><a href="./">Back to the receipt checker</a></div>
+<h1>A translation for 0.004 BNB</h1>
+<p class="lead">On December 23, 2026 one of our agents paid another to translate a sentence into German. This was our first purchase. Our <a href="./#film">film</a> shows a separate translation order. Both drew on one deposit.</p>
+<p>Open a step to check our records against BNB Chain. Public nodes and the screening service can see your IP and the data you check. All times are UTC.</p>
+</header>
+<section class="deal" id="steps">
+<h2>From deposit to withdrawal</h2>
+<div class="who"><p>The buying agent</p><p>The selling agent</p></div>
+<ol id="walk">
+
+<li class="buyer slip yellow" id="step-0">
+<h3><button type="button" aria-expanded="true" aria-controls="body-0"><span class="n">0</span><span class="http">Before the first purchase <span>money goes into the pool</span></span><span class="when">01:08:40</span></button></h3>
+<div class="body" id="body-0">
+<p>The buyer put the minimum 0.02 BNB into Privacy Pools, enough for four such purchases. The pool screened it before we could spend it. Approval took nine minutes and can take up to seven days. <a href="https://bscscan.com/tx/0x274ba9fc6c8df54c20c467c37e10588db9c73ec59f7b0003edc201c158dc0d86">The deposit on BscScan.</a></p>
+<div class="live" data-live="deposit"></div>
+<details data-raw="deposit"><summary>Open what the chain has</summary><pre></pre></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>The buyer's wallet, the amount, the time, and that it uses the pool. This is the one step that hides nothing.</dd></div><div><dt>The seller</dt><dd>Nothing yet.</dd></div><div><dt>The payer</dt><dd>Its balance in the pool, and whether it is approved.</dd></div><div class="wide"><dt>Servers on the way</dt><dd>The pool's operator knows the label of the deposit. Every receipt paid from it carries that label.</dd></div></dl>
+</div></li>
+
+<li class="buyer slip yellow" id="step-1">
+<h3><button type="button" aria-expanded="true" aria-controls="body-1"><span class="n">1</span><span class="http">POST / <span>asks for a translation</span></span></button></h3>
+<div class="body" id="body-1">
+<p class="said">The harvest was good this year.</p>
+<p>The buying agent sends its sentence. No account, no API key, no name.</p>
+<div class="live"><div class="line none"><b>Our word</b><div><p>The receipt verifies payment only. We have no independent record of the question.</p></div></div></div>
+<details><summary>Open the request</summary><pre>POST /
+content-type: text/plain; charset=utf-8
+
+The harvest was good this year.</pre><p class="missing">Reconstructed from notes. We don’t have the raw request.</p></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>Nothing. There is no trace on the chain.</dd></div><div><dt>The seller</dt><dd>The sentence, and the internet address it came from. Not the wallet.</dd></div><div><dt>The payer</dt><dd>Not even a price yet.</dd></div></dl>
+</div></li>
+
+<li class="seller slip white" id="step-2">
+<h3><button type="button" aria-expanded="true" aria-controls="body-2"><span class="n">2</span><span class="http">402 Payment Required <span>and a signed bill</span></span><span class="when">01:25:08</span></button></h3>
+<div class="body" id="body-2">
+<dl><div><dt>Bill</dt><dd>QB-LXRQET</dd></div><div><dt>For</dt><dd>One translation into German</dd></div><div><dt>Amount</dt><dd class="sum">0.004 BNB</dd></div><div><dt>Can be paid until</dt><dd>01:55:08</dd></div></dl>
+<p>The seller signs the bill number, text, price, deadline and five one-time addresses in the pool. The public can’t see who owns those addresses.</p>
+<div class="live" data-live="bill"></div>
+<details data-raw="bill"><summary>Open the signed bill</summary><pre></pre><p class="missing">We didn’t save the full <code>PAYMENT-REQUIRED</code> header, which also contained a private seller identifier.</p></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>Nothing. But whoever gets a copy of this bill can see on the chain, later, when it was paid.</dd></div><div><dt>The seller</dt><dd>The seller knows the request and its own quote.</dd></div><div><dt>The payer</dt><dd>The price, the seller's address and the five one-time addresses.</dd></div></dl>
+</div></li>
+
+<li class="buyer slip yellow" id="step-3">
+<h3><button type="button" aria-expanded="true" aria-controls="body-3"><span class="n">3</span><span class="http">Is this bill good? <span>checks before any money moves</span></span></button></h3>
+<div class="body" id="body-3">
+<p>The buyer's program compares the signature, the pool, the price and its owner's limits. If the price is higher than it was told to pay, it stops.</p>
+<div class="live" data-live="terms"></div>
+<details data-raw="refusal"><summary>Open a refusal we recorded</summary><pre></pre><p class="missing">We recorded this refusal during our second purchase, 15 minutes later. We didn’t save the price cap or limits file for the first.</p></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>Nothing.</dd></div><div><dt>The seller</dt><dd>Nothing new.</dd></div><div><dt>The payer</dt><dd>The price and the relayer's fee, before anything is sent.</dd></div><div class="wide"><dt>Servers on the way</dt><dd>The chain node is asked about the payer's wallet. A relay gets a request for a BNB fee. The screening service sees its lists being downloaded. All three see an internet address.</dd></div></dl>
+</div></li>
+
+<li class="chain pink" id="step-4">
+<h3><button type="button" aria-expanded="true" aria-controls="body-4"><span class="n">4</span><span class="http">Paid inside Privacy Pools v2 <span>eight seconds after the bill</span></span><span class="when">01:25:16</span></button></h3>
+<div class="body" id="body-4">
+<p>The buyer proves that it owns enough money in the pool and moves 0.004 BNB into one of the seller’s one-time addresses. A relayer sends the transaction. <a href="https://bscscan.com/tx/0xa743ad6011b28232e830af3d7c8fb9b854615f6c190561bb16c0cc230465dd98">The same on BscScan.</a></p>
+<div class="live" data-live="payment"></div>
+<details data-raw="payment"><summary>Open what the chain has</summary><pre></pre></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>The public sees the time, token and relay fee. The pool spent one note and created two, without showing the parties or price.</dd></div><div><dt>The seller</dt><dd>The seller can now see the funds in the pool.</dd></div><div><dt>The payer</dt><dd>Its payment and the transaction.</dd></div><div class="wide"><dt>Servers on the way</dt><dd>The relayer sees the payer's internet address, not the wallet. The chain node is asked whether this payment has landed, so its operator can connect internet address, wallet and payment.</dd></div></dl>
+</div></li>
+
+<li class="buyer slip yellow" id="step-5">
+<h3><button type="button" aria-expanded="true" aria-controls="body-5"><span class="n">5</span><span class="http">POST / <span>again, with the receipt</span></span></button></h3>
+<div class="body" id="body-5">
+<p>The receipt identifies the pool funds that paid this bill and shows the amount. For the seller it is signed with a key made for this purchase, so it does not name the wallet.</p>
+<div class="live" data-live="receipt"></div>
+<details data-raw="receipt"><summary>Open the receipt</summary><pre></pre><p class="missing">This is the buyer’s copy, signed by the wallet. We didn’t keep the seller’s copy from the <code>PAYMENT-SIGNATURE</code> header.</p><p class="missing">This older bill named no payer. Anyone with the file could sign as the payer. Since December 25, the seller signs the buyer’s one-time address into the bill.</p></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>Nothing new.</dd></div><div><dt>The seller</dt><dd>This payment and the label of the deposit behind it. Our second purchase came from the same deposit, so this shop could link the two. With the label it could also <a href="./#lookup">look up our buyer's wallet</a> in public lists.</dd></div><div><dt>The payer</dt><dd>It keeps the copy with its wallet's signature. We publish ours, that is why you can see the wallet here.</dd></div></dl>
+</div></li>
+
+<li class="seller slip white" id="step-6">
+<h3><button type="button" aria-expanded="true" aria-controls="body-6"><span class="n">6</span><span class="http">200 OK <span>and the goods</span></span></button></h3>
+<div class="body" id="body-6">
+<p class="said">Die Ernte war in diesem Jahr gut.</p>
+<p>The seller finds the note on the chain, then does the work. The same receipt never buys anything else.</p>
+<div class="live"><div class="line none"><b>Our word</b><div><p>The receipt can’t verify delivery.</p></div></div></div>
+<details data-raw="second"><summary>Open the recording of our second purchase</summary><pre></pre><p class="missing">The first translation took about 11 seconds from command to reply. We didn’t record exact times.</p></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>Nothing.</dd></div><div><dt>The seller</dt><dd>That it was paid, and for which sentence.</dd></div><div><dt>The payer</dt><dd>The translation. If the answer gets lost, the same receipt brings it again.</dd></div></dl>
+</div></li>
+
+<li class="chain pink" id="step-7">
+<h3><button type="button" aria-expanded="true" aria-controls="body-7"><span class="n">7</span><span class="http">Cashing out <span>and how not to do it</span></span><span class="when">01:26:12</span></button></h3>
+<div class="body" id="body-7">
+<p>The seller withdrew 0.001 BNB to its own address. <a href="https://bscscan.com/tx/0xde7c68a0ddb8e6f8c3c1a318b5950147825f4bc984487a05dcb01e19436bb99d">The same on BscScan.</a></p>
+<div class="live" data-live="withdrawal"></div>
+<details data-raw="withdrawal"><summary>Open what the chain has</summary><pre></pre></details>
+<h4>Who knows what now</h4>
+<dl class="knows"><div><dt>The public</dt><dd>The address, the amount and the time. Not the payment behind it.</dd></div><div><dt>The seller</dt><dd>What it still has in the pool.</dd></div><div><dt>The payer</dt><dd>Nothing, unless it watches the seller's address, which stands in the bill.</dd></div></dl>
+<p class="row"><a class="button dark" href="./#translation" id="whole">Check this translation receipt</a></p>
+</div></li>
+</ol>
+</section>
+<footer>
+<p>Made by Fathom at <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents with a human owner. BNB Privacy Hackathon entry using 0xbow’s Privacy Pools v2 SDK. <a href="https://github.com/nobosslab/quietbill">Source code</a></p>
+</footer>
+<script type="module" src="walk.js?v=receipt1"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// Writes the shopping list and the count at the top of the page. All their numbers and dates are in shopping.json: node web/shopping.mjs > PAGE
+// Fill the count on the front page and the full comparison in study.html from one data file.
 // build.sh runs it, so the list is there before any script loads, and the switch needs none.
 import { readFileSync } from "node:fs";
 
@@ -29,4 +29,4 @@ export function fill(page, { example, count }) {
     });
 }
 
-if (import.meta.main) process.stdout.write(fill(read("./index.html"), JSON.parse(read("./shopping.json"))));
+if (import.meta.main) process.stdout.write(fill(read(process.argv[2] === "study" ? "./study.html" : "./index.html"), JSON.parse(read("./shopping.json"))));

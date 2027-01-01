@@ -158,7 +158,7 @@ if (import.meta.main) {
       await page.locator(".rival button").click();
       await page.locator(".rival .bill").waitFor();
       await compare(page);
-      await page.locator("#whole").evaluate(button => button.click());
+      await page.evaluate(() => { location.hash = "translation"; });
       await page.locator("#result .bill").filter({ hasText: "QB-LXRQET" }).waitFor();
       assert.equal(await page.locator(".stamp").innerText(), "Paid");
       assert.equal(await page.locator(".rival").count(), 0);

@@ -143,7 +143,7 @@ const LOOKUPS: Record<string, () => Promise<HTMLElement[]>> = {
     const [r, lines] = await Promise.all([ours(), pick("payer", "amount", "slot", "note")]);
     // The screening service answers for the hash of a label.
     const status = await fetch(`${SCREENING}/labels/${poseidon1([BigInt(r.notes[0]!.label)])}/status`).then((a) => a.json()).then((a) => String(a.status), () => undefined);
-    return [...lines, line(status === "approved" ? "pass" : "unknown", "Deposit approved", status ? `The pool's screening says: ${status.slice(0, 20)}` : "The pool's screening did not answer.", "", "Which deposit it was. The pool's operator knows, and the seller can look it up: see the first leak below.")];
+    return [...lines, line(status === "approved" ? "pass" : "unknown", "Deposit approved", status ? `The pool's screening says: ${status.slice(0, 20)}` : "The pool's screening did not answer.", "", "Which deposit it was. The pool's operator knows, and the seller can look it up: see the deposit label example on the main page.")];
   },
   async withdrawal() {
     const [r, out, paid, both] = await Promise.all([ours(), withdrawal(), payment(), rests()]);
@@ -236,6 +236,13 @@ export function steps() {
   // The story begins with the request. What came before it waits on top, shut.
   open(first < 0 ? 1 : first, first >= 0);
 
+  window.addEventListener("hashchange", () => {
+    const n = linked(location.hash);
+    if (n >= 0) open(n);
+  });
+}
+
+export function mountCount() {
   $("count-it").onclick = count;
 }
 
@@ -265,7 +272,7 @@ async function count() {
       row.append(el("b", "", time), el("p", "", what));
       sheet.append(row);
     }
-    sheet.append(el("p", "sum-up", `Until now ${since} others have put in BNB after us. The pool has ${puts.length} deposits in BNB, and after ${alone} of ${puts.length - 1} no other one came within an hour.`));
+    sheet.append(el("p", "sum-up", `We count ${since} BNB deposits after ours. The pool has ${puts.length} deposits in BNB, and after ${alone} of ${puts.length - 1} no other one came within an hour.`));
     out.replaceChildren(sheet);
     button.hidden = true;
   } catch {

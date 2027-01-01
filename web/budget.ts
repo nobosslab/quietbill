@@ -79,7 +79,6 @@ export function mountBudget() {
   };
   window.addEventListener("hashchange", openCosts);
   openCosts();
-  mountSecondShop();
 }
 
 // A small, synthetic order. These are sample notes and a simulated ledger observation,
@@ -104,7 +103,7 @@ export function secondShop(choice: Choice) {
   }
 }
 
-function mountSecondShop() {
+export function mountSecondShop() {
   const picker = document.querySelector<HTMLFieldSetElement>("#policy-pick")!;
   if (typeof Map.groupBy !== "function") {
     picker.disabled = true;

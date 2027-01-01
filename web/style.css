@@ -410,3 +410,33 @@ header .shopping+.row{margin-top:18px}
   .papers li,.papers .quiet li{grid-template-columns:42px minmax(0,1fr) auto;font-size:14px}
   .papers .wallet{font-size:12px}.papers time,.papers .paid{font-size:12px}
 }
+
+/* The first receipt and the evidence pages. */
+header>.row{max-width:none}
+.purchase{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;margin:22px 0}
+.purchase .sheet{padding:21px 24px}
+.purchase h2{color:var(--print);font-size:23px}
+.purchase .item{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap;font:400 17px/1.35 Typed,monospace;padding:6px 0;color:var(--typed)}
+.purchase .total{border-top:1.5px dashed var(--print);margin-top:5px;font-weight:700}
+.purchase .actions{align-self:center}
+.purchase .button{font-size:22px}
+.purchase .under{font-size:15px;color:var(--dim);margin:10px 0 0}
+#how-counted p{max-width:84ch}
+#check,#steps,#model,#how-counted,#second-shop{margin-top:54px}
+#nym code,.leaks code{overflow-wrap:anywhere}
+header .lead a{white-space:normal}
+.top .brand{flex-shrink:0}
+.top a{text-align:right}
+@media(max-width:820px){
+  .purchase{grid-template-columns:minmax(0,1fr);gap:14px;margin:16px 0}
+  .purchase .sheet{padding:14px 16px}
+  .purchase .item{font-size:15px;padding:4px 0}
+  .purchase h2{font-size:21px;margin-bottom:8px}
+  .purchase .actions p{font-size:16px;margin:0 0 8px}
+  .purchase .button{display:block;text-align:center}
+  .purchase .actions .under{font-size:14px;margin:7px 0 0}
+  header .row .button{font-size:16px;padding:12px}
+}
+@media(max-width:380px){
+  .purchase .item{font-size:14px}
+}

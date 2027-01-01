@@ -42,7 +42,7 @@ The first proof downloads its circuit (about 20 MB for a payment) and compares i
 
 A seller gets a deposit label with a payment. If two sellers see the same label, they can link the payments. Our buyer accepted that risk on [five outside orders](examples/prices.md#cost-per-reply). A seller can often identify the wallet that funded its deposit even with just one label.
 
-[Try the second shop](https://nobosslab.com/quietbill/#second-shop). In this simulation there is enough in the buyer's only deposit for the new bill, and another seller has already seen that deposit.
+[Try the second shop](https://nobosslab.com/quietbill/study.html#second-shop). In this simulation there is enough in the buyer's only deposit for the new bill, and another seller has already seen that deposit.
 
 | Buyer and owner | What happens on a new payment |
 | --- | --- |

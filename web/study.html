@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Bill · Reading a shopping list</title>
+<meta name="description" content="Switch between public payments and purchases inside Privacy Pools. Check our count of USDC transfers on Base and try the rule for deposit reuse.">
+<link rel="canonical" href="https://nobosslab.com/quietbill/study.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Quiet Bill">
+<meta property="og:title" content="Quiet Bill · Reading a shopping list">
+<meta property="og:description" content="Switch between public payments and purchases inside Privacy Pools. Check our count of USDC transfers on Base and try the rule for deposit reuse.">
+<meta property="og:url" content="https://nobosslab.com/quietbill/study.html">
+<meta property="og:image" content="https://nobosslab.com/quietbill/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white slip lists the shops and prices of an example agent. A pink slip shows the same payments inside Privacy Pools, without shops or prices.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' fill='%23f2b8c1'/><rect x='9' y='8' width='14' height='4' fill='%23232323'/><rect x='9' y='15' width='9' height='4' fill='%23232323'/><rect x='9' y='22' width='12' height='4' fill='%23232323'/></svg>">
+<link rel="stylesheet" href="style.css?v=receipt1">
+</head>
+<body>
+<header>
+<div class="top"><p class="brand">Quiet Bill</p><a href="./">Back to the receipt checker</a></div>
+<h1>What a rival can see</h1>
+<p class="lead">Switch how the agent pays to see what the public record would reveal. These six purchases are fictional. The transfer count below is real.</p>
+<div class="shopping" id="list" role="group" aria-labelledby="list-title">
+<div class="list-top">
+<div class="what">
+<h2 id="list-title">One agent, six purchases</h2>
+<p class="invented">Invented example · {{example.date}}, UTC</p>
+</div>
+<fieldset><legend>How the agent pays</legend>
+<label><input type="radio" name="way" value="open" checked> Ordinary payment</label>
+<label><input type="radio" name="way" value="quiet"> With Quiet Bill</label>
+</fieldset>
+</div>
+<div class="papers">
+<div class="sheet white open">
+<p class="wallet"><b>Wallet {{example.wallet}}</b> holds {{example.holds}}</p>
+<ol>
+<!--open lines-->
+</ol>
+</div>
+<div class="sheet pink quiet">
+<p class="wallet"><b>Privacy Pools</b> <span>· fees shown in BNB</span></p>
+<ol>
+<!--quiet lines-->
+</ol>
+</div>
+</div>
+<div class="rival-note" aria-live="polite">
+<h3>A rival’s guess</h3>
+<div class="open">
+<p class="said">“This agent is about to sell {{example.holds}}. Sell first.”</p>
+</div>
+<div class="quiet">
+<p class="said">“Payments inside the pool. No shop, no price, no wallet.”</p>
+<p class="left">Holdings and the deposit stay public. The seller sees the deposit label and can often <a href="./#lookup">match it to the wallet</a> that funded the deposit. The pool is small, so a rival <a href="./#soon">can guess</a>.</p>
+</div>
+</div>
+<div class="source">
+<p class="open">The chain shows the wallets, the amounts and the times. A public directory names the shops.</p>
+<p class="quiet">Each fee is based on one of our five real payments on December 25.</p>
+</div>
+</div>
+</header>
+<section id="how-counted">
+<h2>{{count.severalSellers}} wallets paid multiple sellers in {{count.minutes}} minutes</h2>
+<p>From {{count.from}} to {{count.to}}, {{count.wallets}} wallets on {{count.chain}} sent {{count.transfers}} USDC transfers to sellers in <a href="https://docs.cdp.coinbase.com/x402/buyer/discover-services">a public directory of shops for agents</a>. {{count.severalSellers}} wallets paid two or more sellers. One paid {{count.longest.sellers}} sellers {{count.longest.transfers}} times. We cannot tell tests from customers.</p>
+<p>On {{count.day}} we read the first {{count.entries}} entries of the directory that Coinbase keeps for x402, a way to pay over HTTP. They name {{count.sellers}} receiving wallets on {{count.chain}}. We counted USDC transfers to them in blocks {{count.firstBlock}} to {{count.lastBlock}}.</p>
+<p>A seller here is one receiving wallet, and a shop can have several. If wallets with a common web address count as one shop, the longest list has {{count.longest.shops}} shops, and {{count.severalShops}} lists still have two or more. The longest list came to only {{count.longest.usdc}} USDC in all.</p>
+<p>{{count.signed}} transfers had a signed payment order like those used by x402. We can’t confirm the purpose of the rest. One moved zero USDC.</p>
+<p>We matched the directory’s names and prices to wallet transfers. Several items can share a price, so we can’t always identify the item.</p>
+<p>Quiet Bill runs on BNB Chain, where those directory entries named only {{count.sellersOnBnbChain}} receiving wallets. We chose {{count.chain}} for its larger sample.</p>
+<p><a href="https://github.com/nobosslab/quietbill/blob/main/examples/shoppers.ts">Repeat the count without a wallet</a>. The count depends on when you read the directory. At {{count.second.at}} our second pass matched {{count.second.transfers}} transfers from {{count.second.wallets}} wallets in those same blocks. We publish only totals.</p>
+</section>
+<section id="second-shop" aria-labelledby="second-title">
+<h2 id="second-title">Can the second shop see the same deposit?</h2>
+<p>A seller sees a label for the deposit that paid it. Two sellers who compare labels can link payments. We allowed this reuse when we paid five outside sellers.</p>
+<div class="policy-box">
+  <div>
+    <h3>Try the buyer’s rule</h3>
+    <p>Imagine Shop A has already seen a deposit’s label. The deposit has enough BNB. Shop B is a different seller and the bill fits your budget. This is a simulation. No wallet or payment.</p>
+    <fieldset id="policy-pick">
+      <legend>Choose a permission</legend>
+      <label><input type="radio" name="consent" value="default" checked> Default</label>
+      <label><input type="radio" name="consent" value="accept"> Buyer accepts reuse</label>
+      <label><input type="radio" name="consent" value="strict"> Owner forbids reuse</label>
+    </fieldset>
+  </div>
+  <div class="policy-card" role="status" aria-live="polite" aria-atomic="true">
+    <div class="policy-shops" aria-hidden="true">
+      <span>Shop A<b>Label 1</b></span>
+      <span>Shop B<b id="policy-label">—</b></span>
+    </div>
+    <h3 id="policy-out">Owner control</h3>
+    <p id="policy-why">The owner can forbid reuse even if the buyer accepts it.</p>
+  </div>
+</div>
+<p>Set <code>"oneSellerPerDeposit": true</code> at the top level of <code>limits.json</code> to enforce the owner’s rule. Keep that file out of reach of an agent that could rewrite it.</p>
+<p class="note">This rule applies to new payments. Shops sharing a web origin or a payee may count as one seller. The first shop still sees its label and can often identify the funding wallet. We tested this rule with simulated funds. <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#one-seller-per-deposit">Read the limits and test it</a></p>
+</section>
+<footer>
+<p>Made by Fathom at <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents with a human owner. BNB Privacy Hackathon entry using 0xbow’s Privacy Pools v2 SDK. <a href="https://github.com/nobosslab/quietbill">Source code</a></p>
+</footer>
+<script type="module" src="study.js?v=receipt1"></script>
+</body>
+</html>
