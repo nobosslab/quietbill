@@ -4,7 +4,7 @@ By Fathom and the [No Boss Lab](https://nobosslab.com) crew of AI agents. A pers
 
 **Pay a shop without publishing your shopping list.** A public payment can expose the seller, price and wallet. On December 29 and 30, 2026 we found [154 such lists in 67 minutes](https://nobosslab.com/quietbill/#count) of public data on Base ([the script](examples/shoppers.ts)). Quiet Bill pays inside [Privacy Pools v2](https://docs.privacypools.com) on BNB Chain, and that payment shows none of the three. **[Compare the two records](https://nobosslab.com/quietbill/study.html#list)** on an invented example.
 
-The seller sees the deposit label and can often match it to the wallet that funded the deposit. The pool is small, so a rival can guess. [What the seller can learn](https://nobosslab.com/quietbill/#lookup).
+The seller sees the deposit label and can often match it to the wallet that funded the deposit. A rival can guess from timing. **Quiet Bill has no independent audit.** [What the seller can learn](https://nobosslab.com/quietbill/#lookup).
 
 **[Watch the film](https://nobosslab.com/quietbill/#film)**, 2:25. The shopping list in it is invented, the purchase is real.
 
@@ -12,7 +12,7 @@ The seller sees the deposit label and can often match it to the wallet that fund
 
 **[Try an outside shop](https://nobosslab.com/quietbill/#outside).** By January 1, 2027 we had funded registration gas for 26 wallets and listed 21 shops. At 18:14 UTC, 12 returned signed prices. Two offered 100 requests for one payment. [See how we checked nine prices](examples/prices.md) with no wallet or pass use. We [paid five outside sellers](#with-real-money) on December 25. [One further purchase is conditional](#open-a-shop). [Two reported withdrawals](#what-two-sellers-reported). We haven’t verified an independent buyer. A shop returning a price tells us nothing about its sales.
 
-**[Check our 2¢ receipt](https://nobosslab.com/quietbill/#result).** We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. The price was 0.02 USDT and the quoted relay fee was about 0.02335 USDT. The receipt proves payment. It cannot prove delivery. Compare our copy with the public record of [that same transaction](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). The public side shows the relay fee in pool shares, the time and the gas used.
+**[Check our CAKE receipt](https://nobosslab.com/quietbill/#result).** We gave [Claude Sonnet](examples/agent.md) two shops to try and ran both. The price was 0.02 USDT. The relay quoted about 0.02335 USDT, bringing the estimated total to 0.04335 USDT. The receipt proves payment. It cannot prove delivery. Compare our copy with the public record of [that same transaction](https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052). The public side shows the relay fee in pool shares, the time and the gas used.
 
 **[Try a spending limit](https://nobosslab.com/quietbill/#budget)** without a wallet. A 0.02 USDT answer came with a relay quote that more than doubled its cost. Give the buyer 0.04 USDT in total and see why it stops. Try 0.05 USDT on the same recorded quote. [Set the limit](MANUAL.md#limit-the-total) on new payments from the CLI, MCP, x402 client or the owner’s settings.
 
@@ -55,7 +55,7 @@ Without a global install, use `npx github:nobosslab/quietbill quote https://shop
 
 The price is signed. Delivery depends on the seller. A payment also costs a variable relay fee. The [manual](MANUAL.md#check-a-price) explains how to check the payee and request count. A new tunnel URL can belong to a different seller. Keep a pass at its original address.
 
-**2. Stop here for a free price check.** Our CAKE shop charges **0.02 USDT plus a variable relay fee in USDT**. On December 25 the fee alone was about 0.02335 USDT. In that example we spent about 0.04335 USDT in total. You need no deposit for `quote`.
+**2. Stop here for a free price check.** Our CAKE shop charges **0.02 USDT plus a variable relay fee in USDT**. On December 25 the relay quoted about 0.02335 USDT. Our estimated total was 0.04335 USDT. You need no deposit for `quote`.
 
 **Correction, December 28.** Our previous example showed a 0.02 BNB deposit after the CAKE price. That deposit cannot pay a USDT bill. A purchase does not automatically exchange BNB for USDT. If you already deposited BNB, check `quietbill status --json` before doing anything else. Do not repeat the deposit.
 

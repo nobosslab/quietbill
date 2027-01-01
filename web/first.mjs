@@ -48,8 +48,12 @@ try {
     };
     const first = await page.locator("#ours").boundingBox();
     assert.ok(first.y + first.height < height);
-    assert.match(await page.locator("header").innerText(),/0.02335 USDT/);
-    assert.match(await page.locator("header").innerText(),/funding wallet/);
+    const intro = await page.locator("header .lead").innerText();
+    assert.match(intro,/seller.*deposit label.*funding wallet/);
+    assert.match(intro,/no independent audit/);
+    const amounts = await page.locator(".purchase .item").allTextContents();
+    assert.deepEqual(amounts.map(s => s.trim()), ["CAKE trading quote 0.02 USDT","Quoted relay fee ≈ 0.02335 USDT","Estimated total ≈ 0.04335 USDT"]);
+    assert.doesNotMatch(await page.locator("header").innerText(), /2¢/);
     assert.match(await page.locator("#deposit-notice").innerText(),/memory for one day/);
     await shot("first");
     await verify("header *");

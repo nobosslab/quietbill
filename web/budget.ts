@@ -7,7 +7,7 @@ import { amountOf, billLimit, checkBillTotal, pickFor, rulesOf } from "../src/li
 
 const relay = "0.000049500000021";
 export const examples = [
-  { title:"Our 2¢ quote", price:"0.02", fee:"0.023352629054437349", token:"USDT", uses:1, caps:["0.04","0.05"],
+  { title:"Our CAKE quote", price:"0.02", fee:"0.023352629054437349", token:"USDT", uses:1, caps:["0.04","0.05"],
     label:"Dec 25 · Lab buyer and shop", note:"The fee alone exceeded the price. This was the quote before payment. We gave the model 0.05 USDT to spend." },
   { title:"Three outside shops", price:"0.001", fee:relay, token:"BNB", uses:1, caps:["0.001","0.00105"],
     label:"Dec 25 · One outside purchase", note:"We paid three outside sellers this price. Each returned one answer. The fee applied separately to each purchase." },

@@ -74,8 +74,8 @@ function comparison(r: Receipt, stamp: HTMLElement) {
     ["Issued at", timeOf(r.bill.issuedAt)],
     ["Shop price", r.bill.price],
     ["In shares", units(r.bill.amount, r.bill.token)],
-    ["Relay fee", "About 0.02335 USDT"],
-    ["Our total", "About 0.04335 USDT"],
+    ["Quoted relay fee", "About 0.02335 USDT"],
+    ["Estimated total", "About 0.04335 USDT"],
     ["Seller", r.bill.payee],
     ["Payer address", r.payer],
     ["Buyer’s wallet", r.owner!.wallet],
@@ -95,7 +95,7 @@ function show(r: Result, copy: boolean) {
   if (copy) parts.push(el("p", "context", "This check uses a private copy of BNB Chain with simulated money."));
   if (r.ok && !copy && r.receipt && r.receipt.transaction === shownReceipt?.transaction && symbolOf(r.receipt.bill.token) === "BNB") {
     const context = el("p", "context", "This is our BNB counter receipt. ");
-    const compare = Object.assign(el("button", "dark", "Compare our separate 2¢ USDT purchase"), { type: "button", onclick: () => void sample() });
+    const compare = Object.assign(el("button", "dark", "Compare our separate USDT purchase"), { type: "button", onclick: () => void sample() });
     context.append(compare);
     parts.push(context);
   }

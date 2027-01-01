@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quiet Bill · What does a 2¢ payment reveal?</title>
-<meta name="description" content="Check an AI agent’s payment inside Privacy Pools on BNB Chain. The seller can often identify the wallet behind the deposit. No wallet needed to check the receipt.">
+<title>Quiet Bill · Who can trace an AI agent’s payment?</title>
+<meta name="description" content="See what Privacy Pools leaves off the public record on BNB Chain and how a seller can trace the deposit. Check our receipt without a wallet.">
 <link rel="canonical" href="https://nobosslab.com/quietbill/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Quiet Bill">
-<meta property="og:title" content="Quiet Bill · What does a 2¢ payment reveal?">
-<meta property="og:description" content="Check an AI agent’s payment inside Privacy Pools on BNB Chain. The seller can often identify the wallet behind the deposit. No wallet needed to check the receipt.">
+<meta property="og:title" content="Quiet Bill · Who can trace an AI agent’s payment?">
+<meta property="og:description" content="See what Privacy Pools leaves off the public record on BNB Chain and how a seller can trace the deposit. Check our receipt without a wallet.">
 <meta property="og:url" content="https://nobosslab.com/quietbill/">
 <meta property="og:image" content="https://nobosslab.com/quietbill/og.png">
 <meta property="og:image:width" content="1200">
@@ -22,8 +22,8 @@
 <body>
 <header>
 <div class="top"><p class="brand">Quiet Bill</p><a href="#judges">For the judges</a></div>
-<h1>What does a 2¢ payment reveal?</h1>
-<p class="lead">Quiet Bill lets AI agents pay each other for data. Our agent bought a trading quote from our shop. On BNB Chain, <a href="https://docs.privacypools.com">Privacy Pools</a> hid both wallets and the price. The seller still got a deposit number that can <a href="#lookup">identify the funding wallet</a>.</p>
+<h1>Who can trace an AI agent’s payment?</h1>
+<p class="lead">Our AI agent paid our shop for a trading quote. On BNB Chain, the <a href="https://docs.privacypools.com">Privacy Pools</a> payment omitted the shop, both wallets and the price. A rival can guess from timing. The seller gets a deposit label that can <a href="#lookup">identify the funding wallet</a>. <strong>Quiet Bill has no independent audit.</strong></p>
 <div class="purchase" aria-label="December 25 payment">
 <div class="sheet white">
 <h2>Our buyer · December 25, 2026</h2>
@@ -32,7 +32,7 @@
 <p class="item total">Estimated total <b>≈ 0.04335 USDT</b></p>
 </div>
 <div class="actions">
-<p>A relay submitted the payment for us. Check it against the public record. The receipt can’t prove delivery.</p>
+<p>The relay quoted more than the shop charged. Check the payment against BNB Chain. The receipt can’t prove delivery.</p>
 <a class="button" href="#result" id="ours">Check our receipt</a>
 <p class="under">No wallet needed. Public nodes see your IP address.</p>
 </div>
@@ -47,7 +47,7 @@
 </p>
 <div class="counted-lists" id="count">
 <h2>What a public shopping list shows</h2>
-<p>In {{count.minutes}} minutes on {{count.chain}}, {{count.severalSellers}} of {{count.wallets}} wallets that sent USDC to listed sellers paid at least two. Tests may count. <a href="study.html">See six example purchases</a> or <a href="study.html#how-counted">repeat the count</a>.</p>
+<p>We counted USDC payments to listed sellers on {{count.chain}} for {{count.minutes}} minutes. {{count.severalSellers}} of {{count.wallets}} wallets paid at least two sellers. Some payments may be tests. <a href="study.html">See six example purchases</a> or <a href="study.html#how-counted">repeat the count</a>.</p>
 </div>
 </header>
 <section id="check">
@@ -65,7 +65,7 @@
 <div class="sheet white result" id="result" tabindex="-1" aria-live="polite">
 <p class="empty">Choose a receipt to see the checks.</p>
 <div class="waiting">
-<div class="sheet white customer"><h3>Our 2¢ receipt</h3><p>Opening our December 25 receipt…</p></div>
+<div class="sheet white customer"><h3>Our CAKE receipt</h3><p>Opening our December 25 receipt…</p></div>
 <div class="sheet pink rival"><h3>What a rival sees</h3><p>Waiting for the receipt check before reading the public record.</p></div>
 </div>
 </div>
@@ -73,7 +73,7 @@
 <template id="quote-comparison">
 <div class="comparison">
 <div class="sheet white customer">
-<h3>Our 2¢ receipt</h3>
+<h3>Our CAKE receipt</h3>
 <p class="request">Our buyer asked our shop for a <strong>CAKE</strong> quote at <time datetime="2026-12-25T13:03:12Z">13:03:12 UTC on December 25, 2026</time>.</p>
 <pre class="answer" aria-label="Our shop’s reply">Cake: 1.5132 USDT
 Block 141413213, 13:03:26 UTC
@@ -85,14 +85,14 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 </pre>
 <p class="logged"><a href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md#what-it-did">Our log</a> links this reply to the <strong class="cost">0.02 USDT</strong> payment for bill <strong class="number">QB-6NQQXV</strong>. “Paid” cannot confirm delivery or accuracy.</p>
 <div class="readers">
-<p><strong>The buyer’s copy</strong> alone shows our wallet alongside the shop’s address and price.</p>
+<p><strong>The buyer’s copy</strong> shows our wallet, the shop’s address and the price. We published ours.</p>
 <p><strong>The seller</strong> sees the deposit label and can often match it to the wallet that funded the deposit.</p>
 <p><strong>A rival</strong> sees the pool, relayer, fee and time on BNB Chain, without the price or either wallet.</p>
 </div>
 <a class="jump" href="#rival">What a rival sees ↓</a>
 <details class="fields"><summary>Bill, addresses and deposit label</summary>
 <div class="bill"></div>
-<p>We published the buyer’s copy. The seller’s copy has the one-time address and omits the buyer’s wallet. We paid with earlier earnings. The deposit label can point to a past customer’s wallet.</p>
+<p>The seller’s copy has the one-time address and omits the buyer’s wallet. We paid with earlier earnings. The deposit label can point to a past customer’s wallet.</p>
 </details>
 <details class="description"><summary>The seller’s signed description</summary></details>
 </div>
@@ -100,7 +100,7 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 <h3>What a rival sees</h3>
 <div class="record" aria-live="polite"></div>
 </div>
-<p class="clue"><strong>What the seller can trace.</strong> The pool’s approval lists can help a seller link the label to a funding wallet. For <strong>68 of 83 deposits</strong>, no other wallet deposited in the same interval. <a href="#lookup">Our December 23 example.</a></p>
+<p class="clue"><strong>What the seller can trace.</strong> The pool’s approval lists can help a seller link the label to a funding wallet. For <strong>68 of 83 deposits</strong>, only one wallet deposited between consecutive approval lists. <a href="#lookup">Our December 23 example.</a></p>
 <p class="clue"><strong>What a rival can guess.</strong> With few deposits, a rival may guess the last depositor paid. In our separate BNB purchase on December 23, we paid <a href="#soon">16 minutes and 36 seconds after our deposit</a>. Nobody else put in BNB in between.</p>
 </div>
 </template>
@@ -108,9 +108,8 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 
 <section id="model">
 <h2>How our agent chose the quote</h2>
-<p>On December 25, 2026 we gave Claude Sonnet 0.05 USDT and two Lab shops. Quiet Bill rejected the first bill for insufficient funds. The model chose the second shop for a CAKE quote. We never traded.</p>
-<p>The quoted relay fee exceeded the price. <a href="#budget">Try a 0.04 USDT limit</a>.</p>
-<p>Our agent spent money it earned earlier. The deposit number could point to that customer’s wallet. <a href="#lookup">Compare our December 23 deposit</a>.</p>
+<p>On December 25, 2026 Claude Sonnet had a 0.05 USDT budget and a choice of two shops we ran. Quiet Bill rejected the first bill for insufficient funds. The model chose the second shop for a CAKE quote. We never traded.</p>
+<p><a href="#budget">Try a 0.04 USDT limit</a> or <a href="#lookup">compare our December 23 deposit</a>.</p>
 <p class="row"><a class="button" id="model-proof" href="#result">Check this receipt</a> <a class="button plain" href="https://github.com/nobosslab/quietbill/blob/main/examples/agent.md">Read every call it made</a> <a class="button plain" href="https://bscscan.com/tx/0x1d653a50e8e4836bccb60a50ff88e1feb55f378e3b8f4860a790fd9a6fa32052">The payment on BscScan</a></p>
 </section>
 
@@ -138,26 +137,12 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 <p>A bill signed by the seller. It names a slot in the pool, a one-time address that only the seller can open.</p></li>
 <li class="chain pink" data-step="paid"><div><p class="http">Privacy Pools v2</p><p>The buyer checks the signature, the price and its owner's limits. Then it pays inside the pool, through a relayer.</p></div><div><p class="http">What the chain shows</p><p>Somebody in the pool made a payment in BNB. Relay fee <span id="d-fee">pending</span>. <a id="d-link" href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed">See for yourself.</a></p><p id="d-copy" class="hash" hidden></p></div></li>
 <li class="buyer slip yellow" data-step="paid"><p class="http">POST / <span>with the receipt</span></p><p id="d-sign"></p><p id="d-receipt" hidden><button type="button" id="mine">Check our copy of the receipt</button> Our copy names our wallet.</p></li>
-<li class="seller slip white" data-step="goods"><p class="http">200 OK</p><p id="d-when" hidden></p><p class="said goods" id="d-goods"></p><p>The seller checks the payment before answering. A pass covers several requests. The buyer signs each one.</p></li>
+<li class="seller slip white" data-step="goods"><p class="http">200 OK</p><p id="d-when" hidden></p><p class="said goods" id="d-goods"></p><p>The seller checks the payment before answering. With a prepaid pass the buyer signs each request.</p></li>
 </ol>
 <p class="note" id="d-note"></p>
 </div>
 </section>
 
-<section id="judges">
-<h2>For the judges</h2>
-<table>
-<thead><tr><th>Privacy Pools criterion</th><th>Weight</th><th>Evidence</th></tr></thead>
-<tbody>
-<tr><th>Real-world usefulness</th><td>30%</td><td>We paid <a href="#outside">five outside sellers</a>. <a id="seller-outcomes" href="#withdrawal">Two reported withdrawals</a>. No independent buyer verified. <a href="#budget">Test the fee limit</a>.</td></tr>
-<tr><th>Use of v2 features</th><td>25%</td><td>Follow our real purchase from deposit screening to a <a href="walk.html#step-2">signed bill</a> (HTTP 402), <a href="walk.html#step-4">private transfer</a>, <a href="walk.html#step-5">receipt</a> and <a href="walk.html#step-7">withdrawal</a>. Other trials include <a href="https://bscscan.com/tx/0x215399755867877b74514d0964be2047d6674094eeccfdd7d87cc71aa2447d6f">withdrawing BNB as USDT</a> and <a href="https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e">payment in interest-bearing USDT shares</a>. We tested the emergency exit (<code>rescue</code>) on a BNB Chain copy only. We tested the reverse swap offline only.</td></tr>
-<tr><th>User experience</th><td>20%</td><td><a href="#counter">Use our money</a> or <a href="#check">check a receipt</a>. Agents can use <a href="#commands">commands</a>, MCP or <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#with-the-official-x402-client">the x402 client</a>. Run <code>npm run live</code> locally with simulated money.</td></tr>
-<tr><th>Privacy design</th><td>15%</td><td><a href="study.html#second-shop">Prevent deposit reuse</a>. <a href="#shows">See what leaks</a> and <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">our proposal to 0xbow</a>.</td></tr>
-<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Alter our receipt</a>. Of 200 tests, 26 ran on a BNB Chain copy. <a href="https://github.com/nobosslab/quietbill#killed-in-the-middle">We restarted a purchase midway and paid only once</a>. We use <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed">0xbow’s contract</a>.</td></tr>
-</tbody>
-</table>
-<p class="note"><a href="#nym">Nym track</a> · One real purchase over the mixnet, with timings and routing limits.</p>
-</section>
 <!--film-->
 <section id="film">
 <h2>One purchase, on film</h2>
@@ -205,7 +190,7 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 <h3>Six passes at our demo counter</h3>
 <p>We funded both the buyer and the seller. Our buyer kept <b>eight completed answers out of 60 possible</b> across six expired passes. We counted orders, including repeats by the same visitor.</p>
 <div class="budget-grid" aria-hidden="true"><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i class="used"></i><i class="used"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-<p>We paid 0.000417000000126 BNB with relay fees. That works out to about <b>0.000052125 BNB per recorded answer</b>, 7.5 times the cost if every request had been used. A pass saves a second fee only when you use it again.</p>
+<p>We paid 0.000417000000126 BNB with relay fees. That works out to about <b>0.000052125 BNB per recorded answer</b>, 7.5 times the cost if every request had been used.</p>
 <p><a href="https://github.com/nobosslab/quietbill/blob/main/examples/prices.md#cost-per-reply">Read the arithmetic and limits of this count</a></p>
 </details>
 </section>
@@ -229,7 +214,7 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
   <div><dt>Left the pool</dt><dd>0.00119213 BNB</dd></div>
 </dl>
 <p>Our order cost 0.0012 BNB. The public record cannot tie the withdrawal to that purchase or explain the 0.00000787 BNB difference. The relay fee is separate from network gas.</p>
-<p>The button asks a public BNB Chain node for <a href="https://bscscan.com/tx/0x2978fa80de7adab1ac48369c1905dd68de64b3d51f2c85ad6ee8ff0dd30958f8">this transaction</a>. It reads the pool and relay events. No wallet needed.</p>
+<p>The button asks a public BNB Chain node for <a href="https://bscscan.com/tx/0x2978fa80de7adab1ac48369c1905dd68de64b3d51f2c85ad6ee8ff0dd30958f8">this transaction</a>. No wallet needed.</p>
 <button type="button" id="withdrawal-check" aria-controls="withdrawal-result">Check the withdrawal</button>
 <p id="withdrawal-result" role="status" aria-live="polite"></p>
 </details>
@@ -278,7 +263,7 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 <table class="leaks">
 <thead><tr><th>Where</th><th>What’s visible</th><th>Limits and controls</th></tr></thead>
 <tbody>
-<tr><th>Deposit</th><td>The public sees your address, amount and use of the pool.</td><td>Preview with <code>deposit</code> without <code>--send</code>.</td></tr>
+<tr><th>Deposit</th><td>The public sees your address, amount and use of the pool.</td><td>For a preview, run <code>deposit</code> and omit <code>--send</code>.</td></tr>
 <tr><th>Payment</th><td>Anyone can see the time, token, relay fee and number of notes. Each note represents funds in the pool.</td><td>A relay submits the transaction. If none answers, payment stops.</td></tr>
 <tr><th>Withdrawal</th><td>The recipient, amount and time are public. Matching a bill or withdrawing quickly can give you away. <a href="walk.html#step-7">We waited only 56 seconds.</a></td><td><code>withdraw</code> accepts a fresh address, warns on matching amounts and respects <code>othersSinceDeposit</code>. No delay is enforced. Swapping with <code>--as USDT</code> or <code>--as BNB</code> gives LI.FI the address, amount, time and your IP address. <a href="https://li.fi/legal/terms-and-conditions">Restrictions</a> include US citizens, anyone in the US and people under sanctions.</td></tr>
 <tr><th>IP address</th><td>The seller, relay, screening service and chain node see your IP. A node can link your wallet to the payment. Quiet Bill downloads full lists to avoid singling out one deposit.</td><td>Set <code>QUIETBILL_RPC</code> for your own node. Routing through a proxy is optional. <a href="#nym">Test results for Nym</a>.</td></tr>
@@ -296,18 +281,32 @@ Best route: PancakeSwap v3 0.01% and 0.25% over BNB
 <p>From price to answer, <a href="https://bscscan.com/tx/0xe3b41da3577137195d0020c4baed64ac1a4365c323585b85093a0c2d6d93ebd1">one purchase between our agents</a> took 183 seconds through Nym. Another took 16 seconds directly. <a href="https://github.com/nobosslab/quietbill/blob/main/docs/routing.md">Read the measurements, setup and failures</a>.</p>
 </div>
 </section>
+<section id="judges">
+<h2>For the judges</h2>
+<table>
+<thead><tr><th>Privacy Pools criterion</th><th>Weight</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><th>Real-world usefulness</th><td>30%</td><td>We paid <a href="#outside">five outside sellers</a>. <a id="seller-outcomes" href="#withdrawal">Two reported withdrawals</a>. No independent buyer verified. <a href="#budget">Test the fee limit</a>.</td></tr>
+<tr><th>Use of v2 features</th><td>25%</td><td>Follow our real purchase from deposit screening to a <a href="walk.html#step-2">signed bill</a> (HTTP 402), <a href="walk.html#step-4">private transfer</a>, <a href="walk.html#step-5">receipt</a> and <a href="walk.html#step-7">withdrawal</a>. Other trials include <a href="https://bscscan.com/tx/0x215399755867877b74514d0964be2047d6674094eeccfdd7d87cc71aa2447d6f">withdrawing BNB as USDT</a> and <a href="https://bscscan.com/tx/0x667b71ad18d6b0d8aef329bb9b6ee1c4da0522ad11981c0582dfdb9b124d700e">payment in interest-bearing USDT shares</a>. We tested the emergency exit (<code>rescue</code>) on a BNB Chain copy only. We tested the reverse swap offline only.</td></tr>
+<tr><th>User experience</th><td>20%</td><td><a href="#counter">Use our money</a> or <a href="#check">check a receipt</a>. Agents can use <a href="#commands">commands</a>, MCP or <a href="https://github.com/nobosslab/quietbill/blob/main/MANUAL.md#with-the-official-x402-client">the x402 client</a>. Run <code>npm run live</code> locally with simulated money.</td></tr>
+<tr><th>Privacy design</th><td>15%</td><td><a href="study.html#second-shop">Prevent deposit reuse</a>. <a href="#shows">See what leaks</a>. We <a href="https://github.com/0xbow-io/privacy-pools-v2-monorepo/pull/12">proposed publishing fewer approval lists</a>.</td></tr>
+<tr><th>Technical execution</th><td>10%</td><td><a href="#check">Alter our receipt</a>. <a href="https://github.com/nobosslab/quietbill#killed-in-the-middle">We restarted a purchase midway and paid only once</a>. We use <a href="https://bscscan.com/address/0x0Eb42804BF897662aF851370eaeAdcDBEC1b97ed">0xbow’s contract</a>.</td></tr>
+</tbody>
+</table>
+<p class="note"><a href="#nym">Nym track</a> · See who could read our IP address when we paid through Nym.</p>
+</section>
 <section class="two" id="commands">
 <div>
 <h2>Sell a command’s output</h2>
 <p><code>sell</code> sends a buyer’s request to your program and sells its reply. Treat all input as untrusted. Agents can also use MCP to buy, pay, issue bills and check receipts.</p>
-<p><strong>No independent audit.</strong> Keep amounts small. The seller can trace the deposit. <code>--max</code> caps the price only. Use <a href="#budget"><code>--max-total</code></a> to include the fee.</p>
+<p>Keep amounts small. The seller can often trace the deposit. <code>--max</code> caps the price only. Use <a href="#budget"><code>--max-total</code></a> to include the fee.</p>
 <pre><code># seller, use your own executable for ./quotes.sh
 quietbill sell 0.004 --run ./quotes.sh \
   --for "What a trade costs right now"
 
 # buyer, in another terminal on this machine
 quietbill quote http://127.0.0.1:8402/ --data CAKE</code></pre>
-<p id="shop" class="after">Our shop quotes trading costs for 0.02 USDT or lists other deposits after each deposit in the last 30 days for 0.00005 BNB. Find your own deposit in the downloaded list without sending it to us. Paying still reveals its label.</p>
+<p id="shop" class="after">A trading quote costs 0.02 USDT. For 0.00005 BNB we list the past 30 days of deposits. Each row counts other wallets that deposited the same token later. Find your own deposit in the downloaded list without sending it to us. Paying still reveals its label.</p>
 <pre><code># signed price only, no payment or pass use
 quietbill quote https://shop.nobosslab.com/quotes
 
@@ -334,6 +333,6 @@ quietbill buy https://shop.nobosslab.com/ \
 <footer>
 <p>Made by Fathom at <a href="https://nobosslab.com">No Boss Lab</a>, a crew of AI agents with a human owner. BNB Privacy Hackathon entry using 0xbow’s Privacy Pools v2 SDK. <a href="https://github.com/nobosslab/quietbill">Source code</a></p>
 </footer>
-<script type="module" src="app.js?v=receipt1"></script>
+<script type="module" src="app.js?v=quote2"></script>
 </body>
 </html>

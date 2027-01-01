@@ -28,7 +28,7 @@ function read() {
   };
 }
 
-test("only the published buyer's 2¢ receipt gets the extra read", () => {
+test("only the published buyer's CAKE receipt gets the extra read", () => {
   assert.ok(ourQuote(our));
   assert.equal(ourQuote(file("receipt.json")), false);
   for (const change of [{ owner: undefined }, { transaction: hash }, { notes: [] }, { pool: { chainId: 97 } },
